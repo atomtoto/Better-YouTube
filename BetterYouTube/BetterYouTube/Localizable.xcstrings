@@ -1,216 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-  "About Me": {
-    "localizations": {
-      "fr": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "À propos de moi"
-        }
-      }
-    }
-  },
-  "About Me…": {
-    "localizations": {
-      "fr": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "À propos de moi…"
-        }
-      }
-    }
-  },
-  "The person behind it": {
-    "localizations": {
-      "fr": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "La personne derrière l’app"
-        }
-      }
-    }
-  },
-  "Open Safari Extension Settings": {
-    "localizations": {
-      "fr": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Ouvrir les réglages des extensions Safari"
-        }
-      }
-    }
-  },
-  "In Safari Settings → Extensions, enable Better YouTube and allow access to youtube.com and youtu.be.": {
-    "localizations": {
-      "fr": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Dans les réglages de Safari → Extensions, active Better YouTube et autorise l’accès à youtube.com et youtu.be."
-        }
-      }
-    }
-  },
-  "In Settings → Apps → Safari → Extensions, enable Better YouTube and allow access to youtube.com and youtu.be.": {
-    "localizations": {
-      "fr": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Dans Réglages → Apps → Safari → Extensions, active Better YouTube et autorise l’accès à youtube.com et youtu.be."
-        }
-      }
-    }
-  },
-  "YouTube links that open in Safari can then open in Better YouTube. Safari may ask you to confirm. Use the extension's menu to turn automatic opening off.": {
-    "localizations": {
-      "fr": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Les liens YouTube qui passent par Safari peuvent ensuite s’ouvrir dans Better YouTube. Safari peut te demander de confirmer. Le menu de l’extension permet de désactiver l’ouverture automatique."
-        }
-      }
-    }
-  },
-  "For other browsers or the YouTube app, create a shortcut with the Open YouTube Link action and enable Show in Share Sheet. Share the link to that shortcut to open it here.": {
-    "localizations": {
-      "fr": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Pour les autres navigateurs ou l’app YouTube, crée un raccourci avec l’action Ouvrir un lien YouTube et active Dans la feuille de partage. Partage le lien avec ce raccourci pour l’ouvrir ici."
-        }
-      }
-    }
-  },
-  "YouTube Links": {
-    "localizations": {
-      "fr": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Liens YouTube"
-        }
-      }
-    }
-  },
-  "Couldn't Open Safari Settings": {
-    "localizations": {
-      "fr": {
-        "stringUnit": {
-          "state": "translated",
-          "value": "Impossible d’ouvrir les réglages de Safari"
-        }
-      }
-    }
-  },
-    "Mac-Style Controls" : {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commandes de style Mac"
-          }
-        }
-      }
-    },
-    "Arrange playback controls in a bar along the bottom, as on Mac. Narrow windows keep the touch layout." : {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dispose les commandes de lecture dans une barre en bas, comme sur Mac. Les fenêtres étroites conservent la disposition tactile."
-          }
-        }
-      }
-    },
-    "Check Subscription" : {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifier l’abonnement"
-          }
-        }
-      }
-    },
-    "Sign in with Google to subscribe." : {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connecte-toi avec Google pour t’abonner."
-          }
-        }
-      }
-    },
-    "Video Actions" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actions vidéo"
-          }
-        }
-      }
-    },
-    "Edit “%@”" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier « %@ »"
-          }
-        }
-      }
-    },
-    "Google couldn't be reached to renew your sign-in. You're still signed in — check your connection and try again." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de joindre Google pour renouveler ta connexion. Tu es toujours connecté — vérifie le réseau et réessaie."
-          }
-        }
-      }
-    },
-    "Google refused the sign-in (%@)." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Google a refusé la connexion (%@)."
-          }
-        }
-      }
-    },
-    "Google refused the sign-in: %@ (%@)." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Google a refusé la connexion : %1$@ (%2$@)."
-          }
-        }
-      }
-    },
-    "Google refused the sign-in: %@." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Google a refusé la connexion : %@."
-          }
-        }
-      }
-    },
-    "Google's sign-in service answered with status %lld. Try again in a moment." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le service de connexion de Google a répondu avec le statut %lld. Réessaie dans un instant."
-          }
-        }
-      }
-    },
     "·" : {
       "localizations" : {
         "fr" : {
@@ -703,6 +493,26 @@
         }
       }
     },
+    "About Me" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos de moi"
+          }
+        }
+      }
+    },
+    "About Me…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos de moi…"
+          }
+        }
+      }
+    },
     "Account" : {
       "localizations" : {
         "fr" : {
@@ -953,6 +763,16 @@
         }
       }
     },
+    "another channel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "une autre chaîne"
+          }
+        }
+      }
+    },
     "Any Length" : {
       "localizations" : {
         "fr" : {
@@ -1013,6 +833,26 @@
         }
       }
     },
+    "App Icon" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icône de l’app"
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apparence"
+          }
+        }
+      }
+    },
     "Application home page" : {
       "localizations" : {
         "fr" : {
@@ -1049,6 +889,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "S’applique à la prochaine ouverture de Better YouTube."
+          }
+        }
+      }
+    },
+    "Arrange playback controls in a bar along the bottom, as on Mac. Narrow windows keep the touch layout." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispose les commandes de lecture dans une barre en bas, comme sur Mac. Les fenêtres étroites conservent la disposition tactile."
           }
         }
       }
@@ -1363,6 +1213,27 @@
         }
       }
     },
+    "Check Subscription" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier l’abonnement"
+          }
+        }
+      }
+    },
+    "Check that an app is available to open this link and try again." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez qu’une app peut ouvrir ce lien, puis réessayez."
+          }
+        }
+      }
+    },
     "Choose On This Device in Settings → Downloads to download directly from YouTube. You can also configure your own server below." : {
       "localizations" : {
         "fr" : {
@@ -1449,6 +1320,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tout effacer"
+          }
+        }
+      }
+    },
+    "Clear of the Camera" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À l’écart de l’appareil photo"
           }
         }
       }
@@ -1683,6 +1564,16 @@
         }
       }
     },
+    "Controls" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commandes"
+          }
+        }
+      }
+    },
     "Copied" : {
       "localizations" : {
         "fr" : {
@@ -1723,12 +1614,45 @@
         }
       }
     },
+    "Could not prepare the email link for this message." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lien e-mail n’a pas pu être préparé pour ce message."
+          }
+        }
+      }
+    },
+    "Could not prepare the GitHub link for this message." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lien GitHub n’a pas pu être préparé pour ce message."
+          }
+        }
+      }
+    },
     "Could not read the server's response." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible de lire la réponse du serveur."
+          }
+        }
+      }
+    },
+    "Could not send your feedback. Please try again." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le commentaire n’a pas pu être envoyé. Veuillez réessayer."
           }
         }
       }
@@ -1779,6 +1703,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d’ouvrir le lien"
+          }
+        }
+      }
+    },
+    "Couldn't Open Safari Settings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir les réglages de Safari"
           }
         }
       }
@@ -2083,6 +2017,27 @@
         }
       }
     },
+    "Edit “%@”" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier « %@ »"
+          }
+        }
+      }
+    },
+    "Email address (optional)" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse e-mail (facultative)"
+          }
+        }
+      }
+    },
     "Enable the API and create an OAuth client in your Google Cloud project." : {
       "localizations" : {
         "fr" : {
@@ -2199,6 +2154,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fil"
+          }
+        }
+      }
+    },
+    "Feedback" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commentaires"
+          }
+        }
+      }
+    },
+    "Feedback message" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message du commentaire"
+          }
+        }
+      }
+    },
+    "Feedback sending is not configured yet." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’envoi de commentaires n’est pas encore configuré."
           }
         }
       }
@@ -2343,6 +2330,16 @@
         }
       }
     },
+    "For other browsers or the YouTube app, create a shortcut with the Open YouTube Link action and enable Show in Share Sheet. Share the link to that shortcut to open it here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour les autres navigateurs ou l’app YouTube, crée un raccourci avec l’action Ouvrir un lien YouTube et active Dans la feuille de partage. Partage le lien avec ce raccourci pour l’ouvrir ici."
+          }
+        }
+      }
+    },
     "For You" : {
       "localizations" : {
         "fr" : {
@@ -2433,6 +2430,16 @@
         }
       }
     },
+    "Google couldn't be reached to renew your sign-in. You're still signed in — check your connection and try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre Google pour renouveler ta connexion. Tu es toujours connecté — vérifie le réseau et réessaie."
+          }
+        }
+      }
+    },
     "Google refused “%@” for lack of permission, and a token's scope can't be widened in place. This almost always means the YouTube tick box on the consent screen — \"See, edit, and permanently delete your YouTube videos, ratings, comments and captions\" — was left unticked. Sign in again and tick it before Continue." : {
       "localizations" : {
         "fr" : {
@@ -2463,6 +2470,16 @@
         }
       }
     },
+    "Google refused the sign-in (%@)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google a refusé la connexion (%@)."
+          }
+        }
+      }
+    },
     "Google refused the sign-in request (%@)." : {
       "localizations" : {
         "fr" : {
@@ -2479,6 +2496,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google a refusé la demande de connexion."
+          }
+        }
+      }
+    },
+    "Google refused the sign-in: %@ (%@)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google a refusé la connexion : %1$@ (%2$@)."
+          }
+        }
+      }
+    },
+    "Google refused the sign-in: %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Google a refusé la connexion : %@."
           }
         }
       }
@@ -2519,6 +2556,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Google ne publie pas l’app sans elles. À la connexion, il affiche ensuite « Google n’a pas validé cette application » : choisis Paramètres avancés, puis Accéder à l’app."
+          }
+        }
+      }
+    },
+    "Google's sign-in service answered with status %lld. Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service de connexion de Google a répondu avec le statut %lld. Réessaie dans un instant."
           }
         }
       }
@@ -2773,6 +2820,36 @@
         }
       }
     },
+    "In light mode, the app's pages take a warm cream background. Dark mode is unchanged." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En mode clair, les pages de l’app prennent un fond crème chaud. Le mode sombre ne change pas."
+          }
+        }
+      }
+    },
+    "In Safari Settings → Extensions, enable Better YouTube and allow access to youtube.com and youtu.be." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans les réglages de Safari → Extensions, active Better YouTube et autorise l’accès à youtube.com et youtu.be."
+          }
+        }
+      }
+    },
+    "In Settings → Apps → Safari → Extensions, enable Better YouTube and allow access to youtube.com and youtu.be." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Réglages → Apps → Safari → Extensions, active Better YouTube et autorise l’accès à youtube.com et youtu.be."
+          }
+        }
+      }
+    },
     "Include the access token" : {
       "localizations" : {
         "fr" : {
@@ -2944,6 +3021,16 @@
         }
       }
     },
+    "Light" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clair"
+          }
+        }
+      }
+    },
     "Like" : {
       "localizations" : {
         "fr" : {
@@ -3056,6 +3143,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cherche des vidéos et des chaînes, ou colle un lien YouTube pour l’ouvrir. Tes recherches récentes apparaîtront ici."
+          }
+        }
+      }
+    },
+    "Mac-Style Controls" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commandes de style Mac"
           }
         }
       }
@@ -3186,6 +3283,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Navigation"
+          }
+        }
+      }
+    },
+    "Near the Edges" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Près des bords"
           }
         }
       }
@@ -3663,6 +3770,17 @@
         }
       }
     },
+    "Open a GitHub Issue" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir une issue GitHub"
+          }
+        }
+      }
+    },
     "Open Better YouTube on the iPhone to start this video." : {
       "localizations" : {
         "fr" : {
@@ -3709,6 +3827,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir le lecteur"
+          }
+        }
+      }
+    },
+    "Open Safari Extension Settings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages des extensions Safari"
           }
         }
       }
@@ -3799,6 +3927,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvre ta chaîne"
+          }
+        }
+      }
+    },
+    "Other ways to send feedback" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres moyens d’envoyer un commentaire"
           }
         }
       }
@@ -4310,6 +4449,16 @@
         }
       }
     },
+    "Red" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rouge"
+          }
+        }
+      }
+    },
     "Refresh" : {
       "localizations" : {
         "fr" : {
@@ -4710,6 +4859,59 @@
         }
       }
     },
+    "Send" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer"
+          }
+        }
+      }
+    },
+    "Send an Email" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer un e-mail"
+          }
+        }
+      }
+    },
+    "Send Feedback" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer un commentaire"
+          }
+        }
+      }
+    },
+    "Send Feedback…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer un commentaire…"
+          }
+        }
+      }
+    },
+    "Sending…" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi…"
+          }
+        }
+      }
+    },
     "Set a download service up first and there will be something to share." : {
       "localizations" : {
         "fr" : {
@@ -4996,6 +5198,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connecte-toi avec Google pour être prévenu quand les chaînes que tu suis publient une vidéo."
+          }
+        }
+      }
+    },
+    "Sign in with Google to subscribe." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecte-toi avec Google pour t’abonner."
           }
         }
       }
@@ -5440,6 +5652,17 @@
         }
       }
     },
+    "The contact email is not configured yet." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse e-mail de contact n’est pas encore configurée."
+          }
+        }
+      }
+    },
     "The Data API gives a Cloud project %@ units a day and no way to ask what is left, so this is the app's own tally of what it has spent: a search costs 100 units, every other read 1, and each change to a custom playlist costs 50. Anything else using the same Cloud project spends from the same allowance without appearing here. Google refills it at midnight Pacific time." : {
       "localizations" : {
         "fr" : {
@@ -5570,6 +5793,16 @@
         }
       }
     },
+    "The icon could not be changed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’icône n’a pas pu être changée."
+          }
+        }
+      }
+    },
     "The link carries an access token, which will be saved too." : {
       "localizations" : {
         "fr" : {
@@ -5606,6 +5839,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’ordre provient de ta page d’accueil YouTube, lue dans une vue web connectée. Tout ce qui est affiché pour chaque vidéo provient de l’API Data."
+          }
+        }
+      }
+    },
+    "The person behind it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La personne derrière l’app"
           }
         }
       }
@@ -6030,6 +6273,17 @@
         }
       }
     },
+    "Unable to Open Link" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir le lien"
+          }
+        }
+      }
+    },
     "Under 4 Minutes" : {
       "localizations" : {
         "fr" : {
@@ -6201,6 +6455,16 @@
         }
       }
     },
+    "Video Actions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions vidéo"
+          }
+        }
+      }
+    },
     "Videos" : {
       "localizations" : {
         "fr" : {
@@ -6281,6 +6545,16 @@
         }
       }
     },
+    "Warm Background" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fond chaud"
+          }
+        }
+      }
+    },
     "Watch a few videos and this feed will fill up with more from the channels you spend time on." : {
       "localizations" : {
         "fr" : {
@@ -6351,6 +6625,16 @@
         }
       }
     },
+    "Where the title, the buttons and the progress bar go in full screen. Clear of the Camera keeps them where iOS's own player has them; Near the Edges brings them close to the sides of the screen, beside the camera." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où vont le titre, les boutons et la barre de lecture en plein écran. « À l’écart de l’appareil photo » les place là où le lecteur d’iOS met les siens ; « Près des bords » les rapproche des côtés de l’écran, à côté de l’appareil photo."
+          }
+        }
+      }
+    },
     "Which channels you gave the bell to on YouTube isn't in the API either — a subscription says whether it covers uploads or everything, and nothing about the bell's three settings. With a YouTube Home session signed in, the button above reads your real notification inbox instead and takes the channels from it: a channel only appears there because its bell is on. One gap comes with that — a channel that hasn't uploaded recently has nothing in the inbox to be found by." : {
       "localizations" : {
         "fr" : {
@@ -6381,6 +6665,16 @@
         }
       }
     },
+    "Wrong YouTube Channel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mauvaise chaîne YouTube"
+          }
+        }
+      }
+    },
     "You can add OAuth later in Settings for subscriptions, playlists and likes." : {
       "localizations" : {
         "fr" : {
@@ -6397,6 +6691,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu peux aussi choisir une clé API pour les vidéos publiques, ou essayer d’abord l’app avec un catalogue de démo — sans compte."
+          }
+        }
+      }
+    },
+    "You can also open an issue on the app's public GitHub repository." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pouvez aussi ouvrir une issue dans le dépôt GitHub public de l’app."
           }
         }
       }
@@ -6451,6 +6756,28 @@
         }
       }
     },
+    "Your feedback" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre commentaire"
+          }
+        }
+      }
+    },
+    "Your feedback was accepted. Thank you!" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre commentaire a bien été accepté. Merci !"
+          }
+        }
+      }
+    },
     "Your Library" : {
       "localizations" : {
         "fr" : {
@@ -6467,6 +6794,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ta bibliothèque partout"
+          }
+        }
+      }
+    },
+    "Your message and optional email address are sent to Formspree. Include an email address if you would like a reply." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre message et votre adresse e-mail facultative sont envoyés à Formspree. Indiquez une adresse e-mail si vous souhaitez recevoir une réponse."
           }
         }
       }
@@ -6641,6 +6979,26 @@
         }
       }
     },
+    "YouTube Links" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liens YouTube"
+          }
+        }
+      }
+    },
+    "YouTube links that open in Safari can then open in Better YouTube. Safari may ask you to confirm. Use the extension's menu to turn automatic opening off." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les liens YouTube qui passent par Safari peuvent ensuite s’ouvrir dans Better YouTube. Safari peut te demander de confirmer. Le menu de l’extension permet de désactiver l’ouverture automatique."
+          }
+        }
+      }
+    },
     "YouTube rejected the video ID." : {
       "localizations" : {
         "fr" : {
@@ -6697,6 +7055,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "youtube.com"
+          }
+        }
+      }
+    },
+    "youtube.com is showing the home feed of %@, not of %@, the channel you signed in with Google. Open the menu under your profile picture on the page, choose Switch account, then pick %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "youtube.com affiche le flux d’accueil de %1$@, et non celui de %2$@, la chaîne de ta connexion Google. Ouvre le menu de ta photo de profil sur la page, choisis Changer de compte, puis sélectionne %3$@."
           }
         }
       }
@@ -6787,356 +7155,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le lecteur de YouTube a refusé de démarrer cette vidéo."
-          }
-        }
-      }
-    },
-    "another channel" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "une autre chaîne"
-          }
-        }
-      }
-    },
-    "Wrong YouTube Channel" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mauvaise chaîne YouTube"
-          }
-        }
-      }
-    },
-    "youtube.com is showing the home feed of %@, not of %@, the channel you signed in with Google. Open the menu under your profile picture on the page, choose Switch account, then pick %@." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "youtube.com affiche le flux d’accueil de %1$@, et non celui de %2$@, la chaîne de ta connexion Google. Ouvre le menu de ta photo de profil sur la page, choisis Changer de compte, puis sélectionne %3$@."
-          }
-        }
-      }
-    },
-    "Controls" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commandes"
-          }
-        }
-      }
-    },
-    "Clear of the Camera" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "À l’écart de l’appareil photo"
-          }
-        }
-      }
-    },
-    "Near the Edges" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Près des bords"
-          }
-        }
-      }
-    },
-    "Where the title, the buttons and the progress bar go in full screen. Clear of the Camera keeps them where iOS's own player has them; Near the Edges brings them close to the sides of the screen, beside the camera." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Où vont le titre, les boutons et la barre de lecture en plein écran. « À l’écart de l’appareil photo » les place là où le lecteur d’iOS met les siens ; « Près des bords » les rapproche des côtés de l’écran, à côté de l’appareil photo."
-          }
-        }
-      }
-    },
-    "Appearance": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apparence"
-          }
-        }
-      }
-    },
-    "Warm Background": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fond chaud"
-          }
-        }
-      }
-    },
-    "In light mode, the app's pages take a warm cream background. Dark mode is unchanged.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En mode clair, les pages de l’app prennent un fond crème chaud. Le mode sombre ne change pas."
-          }
-        }
-      }
-    },
-    "App Icon": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Icône de l’app"
-          }
-        }
-      }
-    },
-    "Light": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clair"
-          }
-        }
-      }
-    },
-    "Red": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rouge"
-          }
-        }
-      }
-    },
-    "The icon could not be changed.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’icône n’a pas pu être changée."
-          }
-        }
-      }
-    },
-    "Feedback": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Commentaires"
-          }
-        }
-      }
-    },
-    "Send Feedback": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Envoyer un commentaire"
-          }
-        }
-      }
-    },
-    "Send Feedback…": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Envoyer un commentaire…"
-          }
-        }
-      }
-    },
-    "Your feedback": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Votre commentaire"
-          }
-        }
-      }
-    },
-    "Feedback message": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Message du commentaire"
-          }
-        }
-      }
-    },
-    "Your message and optional email address are sent to Formspree. Include an email address if you would like a reply.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Votre message et votre adresse e-mail facultative sont envoyés à Formspree. Indiquez une adresse e-mail si vous souhaitez recevoir une réponse."
-          }
-        }
-      }
-    },
-    "Sending…": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Envoi…"
-          }
-        }
-      }
-    },
-    "Send": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Envoyer"
-          }
-        }
-      }
-    },
-    "Feedback sending is not configured yet.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’envoi de commentaires n’est pas encore configuré."
-          }
-        }
-      }
-    },
-    "Your feedback was accepted. Thank you!": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Votre commentaire a bien été accepté. Merci !"
-          }
-        }
-      }
-    },
-    "Could not send your feedback. Please try again.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le commentaire n’a pas pu être envoyé. Veuillez réessayer."
-          }
-        }
-      }
-    },
-    "Open a GitHub Issue": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir une issue GitHub"
-          }
-        }
-      }
-    },
-    "Could not prepare the GitHub link for this message.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le lien GitHub n’a pas pu être préparé pour ce message."
-          }
-        }
-      }
-    },
-    "Send an Email": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Envoyer un e-mail"
-          }
-        }
-      }
-    },
-    "The contact email is not configured yet.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’adresse e-mail de contact n’est pas encore configurée."
-          }
-        }
-      }
-    },
-    "Could not prepare the email link for this message.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Le lien e-mail n’a pas pu être préparé pour ce message."
-          }
-        }
-      }
-    },
-    "Other ways to send feedback": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autres moyens d’envoyer un commentaire"
-          }
-        }
-      }
-    },
-    "You can also open an issue on the app's public GitHub repository.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vous pouvez aussi ouvrir une issue dans le dépôt GitHub public de l’app."
-          }
-        }
-      }
-    },
-    "Email address (optional)": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adresse e-mail (facultative)"
-          }
-        }
-      }
-    },
-    "Unable to Open Link": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Impossible d’ouvrir le lien"
-          }
-        }
-      }
-    },
-    "Check that an app is available to open this link and try again.": {
-      "localizations": {
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vérifiez qu’une app peut ouvrir ce lien, puis réessayez."
           }
         }
       }
