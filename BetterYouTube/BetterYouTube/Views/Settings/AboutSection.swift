@@ -2,6 +2,10 @@ import SwiftUI
 
 struct AboutSection: View {
     @State private var showsLicenses = false
+    #if os(macOS)
+    @State private var showsAboutMe = false
+    #endif
+
     var body: some View {
         Section("About") {
             LabeledContent(
@@ -12,7 +16,33 @@ struct AboutSection: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Button("Open Source Licenses") { showsLicenses = true }
+            #if os(macOS)
+            LabeledContent {
+                Button("About Me…") { showsAboutMe = true }
+            } label: {
+                Label("The person behind it", systemImage: "person.crop.circle")
+            }
+            #else
+            NavigationLink {
+                AboutMeView()
+            } label: {
+                Label("About Me", systemImage: "person.crop.circle")
+            }
+            #endif
         }
+        #if os(macOS)
+        .sheet(isPresented: $showsAboutMe) {
+            NavigationStack {
+                AboutMeView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsAboutMe = false }
+                        }
+                    }
+            }
+            .frame(minWidth: 440, idealWidth: 520, minHeight: 480, idealHeight: 560)
+        }
+        #endif
         .sheet(isPresented: $showsLicenses) {
             NavigationStack {
                 ScrollView {

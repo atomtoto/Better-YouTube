@@ -47,7 +47,6 @@
 		944B4C0EA281BF27CC553EE3 /* PlayerSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFBA4A2E90A83CCEA3BEE9ED /* PlayerSurface.swift */; };
 		9AA644F99737914623BCC493 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21564C00B7A7393D5BECE8BD /* Theme.swift */; };
 		AA0000000000000000000A02 /* WarmPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000A01 /* WarmPage.swift */; };
-		AA0000000000000000000A04 /* FeedbackModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000A03 /* FeedbackModel.swift */; };
 		AA0000000000000000000A06 /* AppearanceSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000A05 /* AppearanceSection.swift */; };
 		AA0000000000000000000A08 /* FeedbackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000A07 /* FeedbackView.swift */; };
 		AA0000000000000000000A0A /* FeedbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000A09 /* FeedbackTests.swift */; };
@@ -150,6 +149,7 @@
 		A11000000000000000000001 /* PlayerShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11000000000000000000002 /* PlayerShell.swift */; };
 		A11200000000000000000001 /* PlayerWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11200000000000000000002 /* PlayerWebView.swift */; };
 		A11300000000000000000001 /* PlayerWebBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11300000000000000000002 /* PlayerWebBridgeTests.swift */; };
+		A70500000000000000000001 /* AtomShared in Frameworks */ = {isa = PBXBuildFile; productRef = A70500000000000000000002 /* AtomShared */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -201,7 +201,6 @@
 		205910A80EFBDFAD9310F5CD /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		21564C00B7A7393D5BECE8BD /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		AA0000000000000000000A01 /* WarmPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WarmPage.swift; sourceTree = "<group>"; };
-		AA0000000000000000000A03 /* FeedbackModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedbackModel.swift; sourceTree = "<group>"; };
 		2460DE7F50655C47F611B382 /* BetterYouTubeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BetterYouTubeApp.swift; sourceTree = "<group>"; };
 		3EDBA542F6162FE9537251BC /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadManager.swift; sourceTree = "<group>"; };
 		5016CD8EFDC2305017EC7822 /* YouTubeAPIService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeAPIService.swift; sourceTree = "<group>"; };
@@ -343,6 +342,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				D10CA1000000000000000003 /* YouTubeKit in Frameworks */,
+				A70500000000000000000001 /* AtomShared in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -524,7 +524,6 @@
 				9CECDDFA5EF2AE0232F90708 /* Views */,
 				21564C00B7A7393D5BECE8BD /* Theme.swift */,
 				AA0000000000000000000A01 /* WarmPage.swift */,
-				AA0000000000000000000A03 /* FeedbackModel.swift */,
 				916A473B8AC88B5BD27F4644 /* GoogleAuthService.swift */,
 				A1B2C3D4E5F600112288BB88 /* Keychain.swift */,
 				7F8E4D66B2D6AE73ACD3D031 /* AppRouter.swift */,
@@ -615,6 +614,7 @@
 			name = BetterYouTube;
 			packageProductDependencies = (
 				D10CA1000000000000000004 /* YouTubeKit */,
+				A70500000000000000000002 /* AtomShared */,
 			);
 			productName = BetterYouTube;
 			productReference = 81918909E83595C8F4212CCC /* BetterYouTube.app */;
@@ -694,6 +694,7 @@
 			mainGroup = 8D3FC6DB5D0827F168A73277;
 			packageReferences = (
 				D10CA1000000000000000006 /* XCRemoteSwiftPackageReference "YouTubeKit" */,
+				A70500000000000000000003 /* XCRemoteSwiftPackageReference "Atom-Shared" */,
 			);
 			productRefGroup = 1BADDC1D73C1A20F347483E1 /* Products */;
 			projectDirPath = "";
@@ -832,7 +833,6 @@
 				A1B2C3D4E5F600112212CC12 /* YouTubeHomeSection.swift in Sources */,
 				9AA644F99737914623BCC493 /* Theme.swift in Sources */,
 				AA0000000000000000000A02 /* WarmPage.swift in Sources */,
-				AA0000000000000000000A04 /* FeedbackModel.swift in Sources */,
 				AA0000000000000000000A06 /* AppearanceSection.swift in Sources */,
 				AA0000000000000000000A08 /* FeedbackView.swift in Sources */,
 				057D4422BBED259B4344DA8B /* GoogleAuthService.swift in Sources */,
@@ -1302,6 +1302,14 @@
 				version = 0.4.9;
 			};
 		};
+		A70500000000000000000003 /* XCRemoteSwiftPackageReference "Atom-Shared" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/atomtoto/Atom-Shared.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1309,6 +1317,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D10CA1000000000000000006 /* XCRemoteSwiftPackageReference "YouTubeKit" */;
 			productName = YouTubeKit;
+		};
+		A70500000000000000000002 /* AtomShared */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A70500000000000000000003 /* XCRemoteSwiftPackageReference "Atom-Shared" */;
+			productName = AtomShared;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

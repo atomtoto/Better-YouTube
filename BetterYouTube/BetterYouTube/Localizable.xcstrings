@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+  "About Me": {
+    "localizations": {
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "À propos de moi"
+        }
+      }
+    }
+  },
+  "About Me…": {
+    "localizations": {
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "À propos de moi…"
+        }
+      }
+    }
+  },
+  "The person behind it": {
+    "localizations": {
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "La personne derrière l’app"
+        }
+      }
+    }
+  },
   "Open Safari Extension Settings": {
     "localizations": {
       "fr": {

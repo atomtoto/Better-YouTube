@@ -1,6 +1,15 @@
 {
-  "originHash" : "a36ecc95b5fd4bd6a0494aead3150f214168449e37e08583293e0288ba2f19af",
+  "originHash" : "3770b8c9cbfcc4f02ebc1837ef4e43095fe5c1f24898a13d8e602ef643445b57",
   "pins" : [
+    {
+      "identity" : "atom-shared",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/atomtoto/Atom-Shared.git",
+      "state" : {
+        "revision" : "05a23c78c8ff1569f2bfe09069cb43e5dfda4ffd",
+        "version" : "1.0.0"
+      }
+    },
     {
       "identity" : "youtubekit",
       "kind" : "remoteSourceControl",
