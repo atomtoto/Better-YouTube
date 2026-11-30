@@ -1,3 +1,4 @@
+import AtomShared
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -112,13 +113,7 @@ struct AppearanceSection: View {
                     Label {
                         Text(choice.title)
                     } icon: {
-                        // App icon sets cannot be drawn in the app, so each has a small
-                        // copy here, masked with the Home Screen's continuous corner radius.
-                        Image(choice.preview)
-                            .resizable()
-                            .frame(width: iconSize, height: iconSize)
-                            .clipShape(.rect(cornerRadius: iconSize * 0.225, style: .continuous))
-                            .accessibilityHidden(true)
+                        AppIconPreview(Image(choice.preview), size: iconSize)
                     }
                     .padding(.leading, appIconLeadingPadding)
                     .tag(choice)

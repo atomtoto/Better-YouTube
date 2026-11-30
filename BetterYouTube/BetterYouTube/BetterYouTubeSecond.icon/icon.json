@@ -81,7 +81,7 @@
             },
             {
               "appearance" : "dark",
-              "value" : "automatic"
+              "value" : "system-light"
             }
           ],
           "glass" : true,
