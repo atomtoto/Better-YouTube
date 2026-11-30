@@ -54,8 +54,9 @@ struct AppearanceSection: View {
     /// The size of the icon previews, scaled with the text like in the other apps.
     @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 40
     /// From iOS 26, the grouped list rows have a 26 pt continuous corner, but the inline
-    /// picker rows inset their content by 12 pt only: the icon pads the remaining 14 pt,
-    /// so it starts where the straight edge begins, clear of the rounded corner.
+    /// picker rows inset their content by 12 pt only: the row content pads the remaining
+    /// 14 pt, so the icon starts where the straight edge begins, clear of the rounded
+    /// corner, keeping the label's own gap between the icon and its name.
     private static var appIconLeadingPadding: CGFloat {
         if #available(iOS 26, *) { 14 } else { 0 }
     }
@@ -114,9 +115,9 @@ struct AppearanceSection: View {
                             .resizable()
                             .frame(width: iconSize, height: iconSize)
                             .clipShape(.rect(cornerRadius: iconSize * 0.225, style: .continuous))
-                            .padding(.leading, Self.appIconLeadingPadding)
                             .accessibilityHidden(true)
                     }
+                    .padding(.leading, Self.appIconLeadingPadding)
                     .tag(choice)
                 }
             }
