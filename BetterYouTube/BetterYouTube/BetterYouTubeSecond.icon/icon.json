@@ -26,7 +26,15 @@
           "hidden" : false,
           "image-name" : "Rectangle 2.svg",
           "name" : "Rectangle 2",
-          "opacity" : 0.5,
+          "opacity-specializations" : [
+            {
+              "value" : 0.55
+            },
+            {
+              "appearance" : "dark",
+              "value" : 0.5
+            }
+          ],
           "position" : {
             "scale" : 4,
             "translation-in-points" : [
