@@ -14,3 +14,11 @@ DerivedData/
 # Local signing settings — see BetterYouTube/Config/Signing.xcconfig
 BetterYouTube/Config/Local.xcconfig
 BetterYouTube/Config/Detected.xcconfig
+
+# Local Claude settings
+.claude/
+
+# Resolver: cookies and local env
+resolver/cookies/*.txt
+resolver/.env
+resolver/__pycache__/
