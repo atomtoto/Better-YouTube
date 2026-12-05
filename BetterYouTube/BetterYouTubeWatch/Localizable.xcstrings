@@ -8,6 +8,12 @@
             "state" : "translated",
             "value" : "Ajoute une clé API YouTube dans les réglages de l’iPhone, puis ouvre l’app sur la montre."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añade una clave de la API de YouTube en los ajustes del iPhone y luego abre la app en el watch."
+          }
         }
       }
     },
@@ -18,12 +24,24 @@
             "state" : "translated",
             "value" : "Disponible hors ligne sur la montre."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible sin conexión en el watch."
+          }
         }
       }
     },
     "Better YouTube" : {
       "localizations" : {
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Better YouTube"
+          }
+        },
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Better YouTube"
@@ -38,6 +56,12 @@
             "state" : "translated",
             "value" : "Rapproche l’iPhone pour préparer le téléchargement."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acerca el iPhone para preparar la descarga."
+          }
         }
       }
     },
@@ -47,6 +71,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connecte ton compte Google sur l’iPhone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta tu cuenta de Google en el iPhone."
           }
         }
       }
@@ -58,6 +88,12 @@
             "state" : "translated",
             "value" : "Supprimer"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar"
+          }
         }
       }
     },
@@ -67,6 +103,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Téléchargement interrompu. Réessaie pour reprendre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga interrumpida. Inténtalo de nuevo para reanudar."
           }
         }
       }
@@ -78,6 +120,12 @@
             "state" : "translated",
             "value" : "Télécharge cette vidéo sur la montre avant de l’écouter."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga este vídeo en el watch antes de escucharlo."
+          }
         }
       }
     },
@@ -87,6 +135,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Télécharger sur la montre"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargar en el Watch"
           }
         }
       }
@@ -98,6 +152,12 @@
             "state" : "translated",
             "value" : "Téléchargements"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargas"
+          }
         }
       }
     },
@@ -107,6 +167,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Favoris"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Favoritos"
           }
         }
       }
@@ -118,6 +184,12 @@
             "state" : "translated",
             "value" : "Compte Google"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta de Google"
+          }
         }
       }
     },
@@ -127,6 +199,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historique"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historial"
           }
         }
       }
@@ -138,6 +216,12 @@
             "state" : "translated",
             "value" : "Accueil"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicio"
+          }
         }
       }
     },
@@ -147,6 +231,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bibliothèque"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biblioteca"
           }
         }
       }
@@ -158,6 +248,12 @@
             "state" : "translated",
             "value" : "Vidéos aimées"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vídeos que me gustan"
+          }
         }
       }
     },
@@ -167,6 +263,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Écouter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escuchar"
           }
         }
       }
@@ -178,6 +280,12 @@
             "state" : "translated",
             "value" : "Aucune vidéo enregistrée."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay vídeos guardados."
+          }
         }
       }
     },
@@ -187,6 +295,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun téléchargement synchronisé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay descargas sincronizadas."
           }
         }
       }
@@ -198,6 +312,12 @@
             "state" : "translated",
             "value" : "Aucune playlist synchronisée."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay playlists sincronizadas."
+          }
         }
       }
     },
@@ -207,6 +327,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun abonnement synchronisé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay suscripciones sincronizadas."
           }
         }
       }
@@ -218,6 +344,12 @@
             "state" : "translated",
             "value" : "Aucune vidéo synchronisée."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay vídeos sincronizados."
+          }
         }
       }
     },
@@ -227,6 +359,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Espace insuffisant sur la montre pour ce fichier audio."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay espacio suficiente en el watch para este archivo de audio."
           }
         }
       }
@@ -238,6 +376,12 @@
             "state" : "translated",
             "value" : "Aucune lecture"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada en reproducción"
+          }
         }
       }
     },
@@ -247,6 +391,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun contenu hors ligne."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada disponible sin conexión."
           }
         }
       }
@@ -258,6 +408,12 @@
             "state" : "translated",
             "value" : "Lecture en cours"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduciendo ahora"
+          }
         }
       }
     },
@@ -267,6 +423,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sur cet appareil"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En este dispositivo"
           }
         }
       }
@@ -278,6 +440,12 @@
             "state" : "translated",
             "value" : "Sur la montre"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el Watch"
+          }
         }
       }
     },
@@ -287,6 +455,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sur l’iPhone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el iPhone"
           }
         }
       }
@@ -298,6 +472,12 @@
             "state" : "translated",
             "value" : "Ouvre l’accueil YouTube dans l’app iPhone pour synchroniser ton flux."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Inicio de YouTube en la app del iPhone para sincronizar tu feed."
+          }
         }
       }
     },
@@ -307,6 +487,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pause"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa"
           }
         }
       }
@@ -318,6 +504,12 @@
             "state" : "translated",
             "value" : "Lire"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir"
+          }
         }
       }
     },
@@ -328,12 +520,24 @@
             "state" : "translated",
             "value" : "Lecture"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducción"
+          }
         }
       }
     },
     "Playlists" : {
       "localizations" : {
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlists"
+          }
+        },
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Playlists"
@@ -348,6 +552,12 @@
             "state" : "translated",
             "value" : "Supprimer de la montre"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar del Watch"
+          }
         }
       }
     },
@@ -357,6 +567,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rechercher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar"
           }
         }
       }
@@ -368,6 +584,12 @@
             "state" : "translated",
             "value" : "Configure une clé API dans l’app iPhone pour l’accueil et la recherche."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configura una clave de API en la app del iPhone para Inicio y Buscar."
+          }
         }
       }
     },
@@ -377,6 +599,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reculer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltar atrás"
           }
         }
       }
@@ -388,6 +616,12 @@
             "state" : "translated",
             "value" : "Avancer"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saltar adelante"
+          }
         }
       }
     },
@@ -397,6 +631,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Arrêter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener"
           }
         }
       }
@@ -408,6 +648,12 @@
             "state" : "translated",
             "value" : "Abonnements"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suscripciones"
+          }
         }
       }
     },
@@ -417,6 +663,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Synchroniser"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizar"
           }
         }
       }
@@ -428,6 +680,12 @@
             "state" : "translated",
             "value" : "L’iPhone n’a pas envoyé de réponse exploitable."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone no envió una respuesta utilizable."
+          }
         }
       }
     },
@@ -437,6 +695,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’iPhone doit être joignable pour préparer ou transférer ce téléchargement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El iPhone debe estar disponible para preparar o transferir esta descarga."
           }
         }
       }
@@ -448,6 +712,12 @@
             "state" : "translated",
             "value" : "Transférer depuis l’iPhone"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferir desde el iPhone"
+          }
         }
       }
     },
@@ -457,6 +727,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transfert demandé à l’iPhone. Il peut prendre quelques minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferencia solicitada desde el iPhone. Puede tardar unos minutos."
           }
         }
       }
@@ -468,6 +744,12 @@
             "state" : "translated",
             "value" : "Vidéo"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vídeo"
+          }
         }
       }
     },
@@ -477,6 +759,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vidéo ou chaîne"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vídeo o canal"
           }
         }
       }
@@ -488,6 +776,12 @@
             "state" : "translated",
             "value" : "À regarder plus tard"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver más tarde"
+          }
         }
       }
     },
@@ -498,6 +792,12 @@
             "state" : "translated",
             "value" : "YouTube a répondu avec le code %lld."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube respondió con estado %lld."
+          }
         }
       }
     },
@@ -507,6 +807,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La réponse de YouTube est illisible."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la respuesta de YouTube."
           }
         }
       }

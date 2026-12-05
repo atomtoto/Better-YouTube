@@ -9,6 +9,12 @@
             "state" : "translated",
             "value" : "Continuer ma vidéo dans ${applicationName}"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar mi vídeo en ${applicationName}"
+          }
         }
       }
     },
@@ -28,6 +34,12 @@
             "state" : "needs_review",
             "value" : "Ouvrir un lien dans ${applicationName}"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir un enlace en ${applicationName}"
+          }
         }
       }
     },
@@ -38,6 +50,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lire ${list} dans ${applicationName}"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir ${list} en ${applicationName}"
           }
         }
       }
@@ -59,6 +77,12 @@
             "state" : "needs_review",
             "value" : "Lancer ${list} dans ${applicationName}"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir mi ${list} en ${applicationName}"
+          }
         }
       }
     },
@@ -78,6 +102,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Reprendre la lecture dans ${applicationName}"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reanudar la reproducción en ${applicationName}"
           }
         }
       }
@@ -99,6 +129,12 @@
             "state" : "needs_review",
             "value" : "Rechercher dans ${applicationName}"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en ${applicationName}"
+          }
         }
       }
     },
@@ -109,6 +145,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chercher dans ${applicationName}"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en ${applicationName}"
           }
         }
       }

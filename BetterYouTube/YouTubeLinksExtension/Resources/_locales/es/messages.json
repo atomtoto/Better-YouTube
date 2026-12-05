@@ -1,0 +1,17 @@
+{
+  "description": {
+    "message": "Abre v\u00eddeos, canales y playlists de YouTube en Better YouTube."
+  },
+  "open": {
+    "message": "Abrir en Better YouTube"
+  },
+  "dismiss": {
+    "message": "Cerrar"
+  },
+  "automatic": {
+    "message": "Abrir enlaces de YouTube autom\u00e1ticamente"
+  },
+  "unsupported": {
+    "message": "Abre un v\u00eddeo, canal o playlist de YouTube para usar esta extensi\u00f3n."
+  }
+}

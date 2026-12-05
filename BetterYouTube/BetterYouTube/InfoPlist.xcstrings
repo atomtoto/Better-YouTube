@@ -16,6 +16,12 @@
             "state" : "translated",
             "value" : "Better YouTube"
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Better YouTube"
+          }
         }
       }
     },
@@ -30,6 +36,12 @@
           }
         },
         "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BetterYouTube"
+          }
+        },
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "BetterYouTube"
@@ -52,6 +64,12 @@
             "state" : "translated",
             "value" : "Un client non officiel basé sur l’API publique YouTube Data v3. Sans lien avec YouTube ni Google."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cliente no oficial basado en la API pública YouTube Data v3. Sin afiliación con YouTube ni Google."
+          }
         }
       }
     },
@@ -69,6 +87,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Better YouTube se connecte au service de téléchargement que tu as configuré, lorsqu’il tourne sur ce réseau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Better YouTube se conecta al servicio de descarga que configuraste, cuando se ejecuta en esta red."
           }
         }
       }
