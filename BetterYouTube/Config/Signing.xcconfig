@@ -13,6 +13,15 @@
 // container follows it too: iCloud.<bundle identifier>.
 BY_BUNDLE_ID = com.atomtoto.BetterYouTube
 
+// On devices, the App Store Connect record decides: its identifier, written without the com.
+// prefix, is the one every target ships. Simulator and Mac builds keep BY_BUNDLE_ID.
+BY_DEVICE_BUNDLE_ID = atomtoto.BetterYouTube
+
+// The Watch app's WKCompanionAppBundleIdentifier: it has to be exactly the iPhone app's
+// identifier, so it follows the same device value.
+BY_COMPANION_BUNDLE_ID = $(BY_BUNDLE_ID)
+BY_COMPANION_BUNDLE_ID[sdk=watchos*] = $(BY_DEVICE_BUNDLE_ID)
+
 // iCloud sync and push notifications. Overwritten by the generated file below.
 BY_ICLOUD = NO
 #include? "Detected.xcconfig"

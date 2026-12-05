@@ -21,9 +21,11 @@ Setup is in the [README](README.md).
 Before every build, both schemes run `scripts/detect-signing.sh`, which writes whether the team is
 free to `Config/Detected.xcconfig`; `Config/Signing.xcconfig` then picks the entitlements
 (`*-PersonalTeam`, `*-iCloud`, or the full iOS file with CarPlay). The Watch app, the tests and the
-iCloud container (`iCloud.<bundle id>`) follow `BY_BUNDLE_ID`. At launch the app reads what it was
-signed with (the Mac from its entitlements, an iPhone from its provisioning profile) and hides
-iCloud sync when the build can't use it.
+iCloud container (`iCloud.<bundle id>`) follow `BY_BUNDLE_ID`; on devices the iPhone and the Watch
+ship under the App Store record's identifier instead (`BY_DEVICE_BUNDLE_ID`), and the Watch app's
+`WKCompanionAppBundleIdentifier` follows it, so the two always agree. At launch the app reads what
+it was signed with (the Mac from its entitlements, an iPhone from its provisioning profile) and
+hides iCloud sync when the build can't use it.
 
 The entitlements use the development APNs environment: check the archive's distribution profile.
 Every Mac variant keeps the App Sandbox entitlements.
