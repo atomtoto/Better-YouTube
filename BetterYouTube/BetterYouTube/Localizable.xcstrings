@@ -789,6 +789,22 @@
         }
       }
     },
+    "Automatically check for updates" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher automatiquement les mises à jour"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar actualizaciones automáticamente"
+          }
+        }
+      }
+    },
     "Account" : {
       "localizations" : {
         "fr" : {
@@ -1875,6 +1891,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar vídeos nuevos ahora"
+          }
+        }
+      }
+    },
+    "Check for Updates…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher les mises à jour…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar actualizaciones…"
           }
         }
       }
@@ -5243,6 +5275,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Más recientes"
+          }
+        }
+      }
+    },
+    "New versions come from the project's GitHub releases." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les nouvelles versions viennent des releases GitHub du projet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las nuevas versiones vienen de las releases de GitHub del proyecto."
           }
         }
       }
@@ -10114,6 +10162,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualiza la app para leer estos datos de sincronización de iCloud."
+          }
+        }
+      }
+    },
+    "Updates" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mises à jour"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizaciones"
           }
         }
       }

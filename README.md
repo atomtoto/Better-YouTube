@@ -17,6 +17,7 @@ Watch app handles library, search and offline audio.
 - **Downloads** — real files in a `Downloads` folder, played offline anywhere they appear in the app
 - **Background playback** — keeps playing when the iPhone locks, with lock-screen controls
 - **YouTube links** — a Safari extension opens videos, channels and playlists in the app on iOS and Mac
+- **Mac updates** — the Mac app installs new versions by itself, from the releases published here
 - **Shortcuts, Siri, Spotlight and Handoff**
 - **Demo mode** — real videos, no account or key needed (`betteryoutube://demo`)
 - **English and French** everywhere
@@ -103,7 +104,8 @@ localization check (which uses Xcode to extract strings). Live download tests re
 GitHub Actions runs `scripts/check-all.sh --portable` on Linux for pushes and pull requests to
 `main`, covering the extension and resolver.
 
-`scripts/build-demo-catalog.py` rebuilds the demo catalogue.
+`scripts/build-demo-catalog.py` rebuilds the demo catalogue. `scripts/release-macos.sh <version>`
+publishes a Mac release the installed copies can update themselves from.
 
 Conventions, design decisions and on-device checks are in [DEVELOPMENT.md](DEVELOPMENT.md).
 

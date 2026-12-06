@@ -42,5 +42,14 @@
 	</array>
 	<key>com.apple.developer.aps-environment</key>
 	<string>development</string>
+
+	<!-- Sparkle installs updates outside the sandbox: the app talks to its installer through
+	     these two services. `-spki` asks for an install, `-spks` reports how it went; Sparkle's
+	     documentation names both. Nothing else is loosened. -->
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spki</string>
+	</array>
 </dict>
 </plist>

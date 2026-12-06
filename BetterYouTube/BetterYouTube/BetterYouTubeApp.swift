@@ -63,7 +63,12 @@ struct BetterYouTubeApp: App {
         #endif
         // The Mac's menu bar — and the iPad's, which shows the same menus, with every shortcut
         // in them working from a keyboard on an iPad or an iPhone.
-        .commands { PlayerCommands(player: player, router: router) }
+        .commands {
+            PlayerCommands(player: player, router: router)
+            #if os(macOS)
+            UpdateCommands()
+            #endif
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { player.savePlaybackPosition() }
             switch phase {

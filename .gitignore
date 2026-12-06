@@ -7,6 +7,9 @@ DerivedData/
 *.xccheckout
 *.xcscmblueprint
 
+# Build output, including the Mac release script's working folders
+build/
+
 # macOS
 .DS_Store
 *.ipa

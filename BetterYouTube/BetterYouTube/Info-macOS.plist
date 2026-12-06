@@ -73,5 +73,19 @@
 			</array>
 		</dict>
 	</array>
+
+	<!-- Updates, through Sparkle (macOS only). The appcast is a static file on the project's site;
+	     `scripts/release-macos.sh` adds an item to it for every release. Sparkle refuses anything
+	     whose archive is not signed with the private key of SUPublicEDKey, so a release that skips
+	     the script is never offered. The Mac app is sandboxed: installing goes through Sparkle's
+	     Installer XPC service, which this key turns on (and the entitlements allow). -->
+	<key>SUFeedURL</key>
+	<string>https://atomtoto.github.io/Better-YouTube/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>5U5rXcucAQDpanUfPQGXL8ErEoLDb+/ejb+kcxjGwiI=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUEnableInstallerLauncherService</key>
+	<true/>
 </dict>
 </plist>

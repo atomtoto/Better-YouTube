@@ -120,6 +120,7 @@
 		D0687455C07D878E9DB04308 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C981C1E53AF7B815CD93FB6D /* Assets.xcassets */; };
 		D10CA1000000000000000001 /* LocalDownloadResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10CA1000000000000000002 /* LocalDownloadResolver.swift */; };
 		D10CA1000000000000000003 /* YouTubeKit in Frameworks */ = {isa = PBXBuildFile; productRef = D10CA1000000000000000004 /* YouTubeKit */; };
+		A70A00000000000000000001 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = A70A00000000000000000002 /* Sparkle */; platformFilters = (macos, ); };
 		D10CA2000000000000000001 /* LocalDownloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10CA2000000000000000002 /* LocalDownloadTests.swift */; };
 		D10CA2000000000000000003 /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = D10CA2000000000000000004 /* Fixtures */; };
 		D10CA3000000000000000001 /* ThirdPartyNotices.txt in Resources */ = {isa = PBXBuildFile; fileRef = D10CA3000000000000000002 /* ThirdPartyNotices.txt */; };
@@ -143,6 +144,7 @@
 		E6DF1A2C38434C40A17D1AE4 /* WatchPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E60F9B55772417991612119 /* WatchPlayer.swift */; };
 		E83091452729593944F09C0A /* BetterYouTubeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2460DE7F50655C47F611B382 /* BetterYouTubeApp.swift */; };
 		E89A43ACB50A99F54A042E70 /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F8E4D66B2D6AE73ACD3D031 /* AppRouter.swift */; };
+		A70A00000000000000000004 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A70A00000000000000000005 /* Updater.swift */; };
 		EB7C9488DF326C6E08588087 /* DemoModeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06CCE6151B261D4875A42DB9 /* DemoModeViews.swift */; };
 		F4F905BB38F666A73F65B59F /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BD1CCEBA5BC1F5564078632 /* SearchView.swift */; };
 		F9A34079A47F4D73B5FCCF81 /* VideoCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200946DDA34EED92264FD752 /* VideoCardView.swift */; };
@@ -247,6 +249,7 @@
 		7E17AB7B0068405A9014C31E /* ICloudSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSyncService.swift; sourceTree = "<group>"; };
 		7E60F9B55772417991612119 /* WatchPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPlayer.swift; sourceTree = "<group>"; };
 		7F8E4D66B2D6AE73ACD3D031 /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
+		A70A00000000000000000005 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		81918909E83595C8F4212CCC /* BetterYouTube.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BetterYouTube.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		83D530576D5CF8B70831C69D /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		861171C4D98CFB2F5EDCD6DC /* DemoMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoMode.swift; sourceTree = "<group>"; };
@@ -359,6 +362,7 @@
 			files = (
 				D10CA1000000000000000003 /* YouTubeKit in Frameworks */,
 				A70500000000000000000001 /* AtomShared in Frameworks */,
+				A70A00000000000000000001 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -603,6 +607,7 @@
 				916A473B8AC88B5BD27F4644 /* GoogleAuthService.swift */,
 				A1B2C3D4E5F600112288BB88 /* Keychain.swift */,
 				7F8E4D66B2D6AE73ACD3D031 /* AppRouter.swift */,
+				A70A00000000000000000005 /* Updater.swift */,
 				5EC14D7ABDA495DEE45A4CFE /* NotificationStore.swift */,
 				166B42AABD82F80D72120EEE /* NotificationService.swift */,
 				974548E984460DB3448AB42E /* BackgroundRefresh.swift */,
@@ -662,6 +667,7 @@
 			packageProductDependencies = (
 				D10CA1000000000000000004 /* YouTubeKit */,
 				A70500000000000000000002 /* AtomShared */,
+				A70A00000000000000000002 /* Sparkle */,
 			);
 			productName = BetterYouTube;
 			productReference = 81918909E83595C8F4212CCC /* BetterYouTube.app */;
@@ -741,6 +747,7 @@
 			packageReferences = (
 				D10CA1000000000000000006 /* XCRemoteSwiftPackageReference "YouTubeKit" */,
 				A70500000000000000000003 /* XCRemoteSwiftPackageReference "Atom-Shared" */,
+				A70A00000000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			productRefGroup = 1BADDC1D73C1A20F347483E1 /* Products */;
 			projectDirPath = "";
@@ -926,6 +933,7 @@
 				05BF4C809493100BE416DA7F /* VideoListView.swift in Sources */,
 				F9A34079A47F4D73B5FCCF81 /* VideoCardView.swift in Sources */,
 				E89A43ACB50A99F54A042E70 /* AppRouter.swift in Sources */,
+				A70A00000000000000000004 /* Updater.swift in Sources */,
 				FA2F4E3FA41EB5FAAA3CD491 /* NotificationStore.swift in Sources */,
 				DBF6495C80DFA30A092734B2 /* NotificationService.swift in Sources */,
 				92C647B6ACC49AED8349A942 /* BackgroundRefresh.swift in Sources */,
@@ -1040,6 +1048,10 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BY_BUNDLE_ID)";
@@ -1076,6 +1088,10 @@
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
+				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 1.3;
@@ -1439,6 +1455,14 @@
 				version = 0.4.9;
 			};
 		};
+		A70A00000000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1451,6 +1475,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = D10CA1000000000000000006 /* XCRemoteSwiftPackageReference "YouTubeKit" */;
 			productName = YouTubeKit;
+		};
+		A70A00000000000000000002 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A70A00000000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

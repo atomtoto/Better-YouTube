@@ -4,29 +4,50 @@ struct AboutSection: View {
     @State private var showsLicenses = false
     #if os(macOS)
     @State private var showsAboutMe = false
+    @ObservedObject private var updater = Updater.shared
     #endif
 
     var body: some View {
-        Section("About") {
-            LabeledContent(
-                "Version",
-                value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1"
-            )
-            Text("An unofficial client built on the public YouTube Data API v3. Not affiliated with YouTube or Google.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Button("Open Source Licenses") { showsLicenses = true }
-            #if os(macOS)
-            LabeledContent {
-                Button("About Me…") { showsAboutMe = true }
-            } label: {
-                Label("The person behind it", systemImage: "person.crop.circle")
+        Group {
+            Section("About") {
+                LabeledContent(
+                    "Version",
+                    value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1"
+                )
+                Text("An unofficial client built on the public YouTube Data API v3. Not affiliated with YouTube or Google.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Button("Open Source Licenses") { showsLicenses = true }
+                #if os(macOS)
+                LabeledContent {
+                    Button("About Me…") { showsAboutMe = true }
+                } label: {
+                    Label("The person behind it", systemImage: "person.crop.circle")
+                }
+                #else
+                NavigationLink {
+                    AboutMeView()
+                } label: {
+                    Label("About Me", systemImage: "person.crop.circle")
+                }
+                #endif
             }
-            #else
-            NavigationLink {
-                AboutMeView()
-            } label: {
-                Label("About Me", systemImage: "person.crop.circle")
+            #if os(macOS)
+            // Only the Mac updates itself: the App Store does it on an iPhone, iPad and Watch,
+            // so there is nothing to offer there.
+            Section("Updates") {
+                Toggle(
+                    "Automatically check for updates",
+                    isOn: Binding(
+                        get: { updater.automaticallyChecksForUpdates },
+                        set: { updater.automaticallyChecksForUpdates = $0 }
+                    )
+                )
+                Button("Check for Updates…") { updater.checkForUpdates() }
+                    .disabled(!updater.canCheckForUpdates)
+                Text("New versions come from the project's GitHub releases.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
             #endif
         }

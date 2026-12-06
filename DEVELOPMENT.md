@@ -30,6 +30,27 @@ hides iCloud sync when the build can't use it.
 The entitlements use the development APNs environment: check the archive's distribution profile.
 Every Mac variant keeps the App Sandbox entitlements.
 
+## Mac updates
+
+- Sparkle 2, through Swift Package Manager, linked for macOS only
+  (`platformFilters = (macos, )` on the framework build file in the app target). One target builds
+  both platforms and Sparkle has no iOS slice: without that filter its product is built for the
+  simulator and the iOS build fails.
+- The feed is `docs/appcast.xml`, served by GitHub Pages. `SUFeedURL` and `SUPublicEDKey` sit in
+  `Info-macOS.plist`; the private key is in the login keychain (Sparkle's `generate_keys`), backed
+  up outside the repo. Lose it and installed copies stop receiving updates.
+- The Mac app is sandboxed. `SUEnableInstallerLauncherService` and the two `…-spks` / `…-spki`
+  mach-lookup exceptions are what let Sparkle's Installer service replace the bundle.
+- `scripts/release-macos.sh <version>` builds, signs, uploads `Better.YouTube-macOS.zip` to the
+  release, signs the archive with the EdDSA key, then adds the item to the appcast and pushes it.
+  `--dry-run` stops before anything is published.
+- Sparkle checks the new version against the **installed** app's designated requirement, so every
+  release must carry the same certificate. The script uses the project team's Developer ID, Apple
+  Distribution or Apple Development identity (`BY_MAC_SIGN_IDENTITY` overrides) and refuses an ad-hoc
+  signature. v1.3 was ad-hoc signed: the first Sparkle release has to be installed by hand once.
+- Releases build with `BY_ICLOUD=NO`. Hand signing has no provisioning profile, so iCloud and push
+  have no entitlements to go with them; the app reads what it was signed with and hides iCloud sync.
+
 ## iCloud sync
 
 - `CKSyncEngine`, custom zone **`BetterYouTubeLibrary`** in the private database. Record type
