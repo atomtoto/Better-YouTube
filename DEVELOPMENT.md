@@ -87,9 +87,11 @@ Every Mac variant keeps the App Sandbox entitlements.
   notarized it, `scripts/release-altstore.sh <version> --adp-id <ADP ID>` hosts the package and
   commits the new source. The build number must be new for every upload Apple receives, so bump
   `CURRENT_PROJECT_VERSION` as well as `MARKETING_VERSION`.
-- `scripts/capture-altstore-screenshots.sh` re-captures the store screenshots from the demo in a
-  shut-down iPhone Pro Max simulator (English, no account) and writes their sizes back into the
-  source. `docs/altstore-icon.png` is the app icon at 1024, exported from the icon.
+- `scripts/capture-altstore-screenshots.sh` re-captures the store screenshots from the demo
+  (English, no account) on a shut-down iPhone Pro Max and 13-inch iPad Pro, one at a time, and
+  writes their sizes back into the source. Only what the app opens by itself can be captured —
+  Home and Library: a `betteryoutube://` link waits for a tap on the system's "Open" alert, which
+  no command line can give it. `docs/altstore-icon.png` is the app icon at 1024.
 - AltStore's guidelines require the rights to the app's name and content; the app is unofficial
   and says so in its description.
 

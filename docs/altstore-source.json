@@ -31,6 +31,23 @@
             "imageURL": "https://atomtoto.github.io/Better-YouTube/screenshots/iphone-library.png",
             "width": 1320,
             "height": 2868
+          },
+          {
+            "imageURL": "https://atomtoto.github.io/Better-YouTube/screenshots/iphone-home-dark.png",
+            "width": 1320,
+            "height": 2868
+          }
+        ],
+        "ipad": [
+          {
+            "imageURL": "https://atomtoto.github.io/Better-YouTube/screenshots/ipad-home.png",
+            "width": 2064,
+            "height": 2752
+          },
+          {
+            "imageURL": "https://atomtoto.github.io/Better-YouTube/screenshots/ipad-library.png",
+            "width": 2064,
+            "height": 2752
           }
         ]
       },

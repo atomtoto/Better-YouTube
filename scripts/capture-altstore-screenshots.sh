@@ -1,12 +1,17 @@
 #!/bin/bash
-# Captures the AltStore PAL screenshots from the demo, the way a person would see the app: one
-# iPhone Pro Max simulator, English, no account. The images go to docs/screenshots, which the
-# site serves, and the sizes in docs/altstore-source.json follow.
+# Captures the AltStore PAL screenshots from the demo, the way a person would see the app: an
+# iPhone Pro Max and an iPad Pro, English, no account. The images go to docs/screenshots, which
+# the site serves, and the sizes in docs/altstore-source.json follow.
 #
 #   scripts/capture-altstore-screenshots.sh
 #
-# Only a simulator that is shut down is used, and it is shut down again afterwards: another
-# agent on this Mac may be driving its own. A booted Pro Max is never touched.
+# One simulator at a time, and only one that is shut down: another agent on this Mac may be
+# driving its own. A booted device is never touched, and each one booted here is shut down again.
+#
+# The demo is entered with the app's own defaults, passed as launch arguments: the
+# `betteryoutube://demo` link needs a tap on "Open" that no command line can give. That also means
+# only screens the app opens on its own can be captured — Home and Library. Search, Settings and
+# the player need a finger, so they are taken by hand if they are wanted.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,33 +26,35 @@ if [ "$(uname -s)" != Darwin ]; then
 fi
 mkdir -p "$work" "$shots"
 staging="$(mktemp -d)"
-trap 'rm -rf "$staging"' EXIT
+booted=()
+trap 'for device in ${booted[@]+"${booted[@]}"}; do xcrun simctl shutdown "$device" 2>/dev/null || true; done; rm -rf "$staging"' EXIT
 
-udid="$(xcrun simctl list devices available --json | python3 -c '
+# A shut-down device whose name contains the fragment, by UDID: `booted` would land on whichever
+# simulator someone else has open.
+device_udid() {
+    xcrun simctl list devices available --json | python3 -c '
 import json, sys
+fragment = sys.argv[1]
 devices = json.load(sys.stdin)["devices"]
-candidates = [
+found = [
     device["udid"]
     for runtime in devices.values()
     for device in runtime
-    if device["name"].startswith("iPhone") and "Pro Max" in device["name"]
+    if fragment in device["name"]
     and device["isAvailable"] and device["state"] == "Shutdown"
 ]
-print(candidates[0] if candidates else "")
-')"
-[ -n "$udid" ] || {
-    echo "No shut-down iPhone Pro Max simulator: boot one, or clone one first (xcrun simctl clone)." >&2
-    exit 1
+print(found[0] if found else "")
+' "$1"
 }
 
-echo "Booting ${udid}…"
-xcrun simctl boot "$udid"
-trap 'xcrun simctl shutdown "$udid" 2>/dev/null || true; rm -rf "$staging"' EXIT
-xcrun simctl bootstatus "$udid" -b > /dev/null
+phone="$(device_udid "Pro Max")"
+ipad="$(device_udid "iPad Pro 13-inch")"
+[ -n "$phone" ] || { echo "No shut-down iPhone Pro Max simulator." >&2; exit 1; }
+[ -n "$ipad" ] || { echo "No shut-down 13-inch iPad Pro simulator." >&2; exit 1; }
 
 echo "Building for the simulator…"
 xcodebuild -project "$project" -scheme BetterYouTube -configuration Debug \
-    -destination "id=$udid" -derivedDataPath "$work/DerivedData" build \
+    -destination 'generic/platform=iOS Simulator' -derivedDataPath "$work/DerivedData" build \
     CODE_SIGNING_ALLOWED=NO > "$work/build.log" 2>&1 || {
     tail -40 "$work/build.log" >&2
     exit 1
@@ -55,25 +62,28 @@ xcodebuild -project "$project" -scheme BetterYouTube -configuration Debug \
 app="$work/DerivedData/Build/Products/Debug-iphonesimulator/BetterYouTube.app"
 [ -d "$app" ] || { echo "No app at $app." >&2; exit 1; }
 
-xcrun simctl install "$udid" "$app"
+boot() {
+    echo "Booting $1…"
+    xcrun simctl boot "$1"
+    booted+=("$1")
+    xcrun simctl bootstatus "$1" -b > /dev/null
+    xcrun simctl install "$1" "$app"
+}
 
-# The demo is entered with the app's own defaults, passed as launch arguments: the
-# `betteryoutube://demo` link needs a tap on "Open" that no command line can give.
 capture() {
-    local name="$1"
-    local section="$2"
-    xcrun simctl terminate "$udid" com.atomtoto.BetterYouTube > /dev/null 2>&1 || true
-    xcrun simctl launch "$udid" com.atomtoto.BetterYouTube \
+    local device="$1" appearance="$2" section="$3" name="$4" wait="${5:-15}"
+    xcrun simctl ui "$device" appearance "$appearance" > /dev/null
+    xcrun simctl terminate "$device" com.atomtoto.BetterYouTube > /dev/null 2>&1 || true
+    xcrun simctl launch "$device" com.atomtoto.BetterYouTube \
         -AppleLanguages "(en)" -AppleLocale en_US \
         -onboarding_started YES -onboarding_completed YES -demo_mode_running YES \
         -launch_section "$section" > /dev/null
-    sleep 15
+    sleep "$wait"
     # A freshly booted simulator sometimes has no display to capture yet: ask again rather than
-    # ending up with a missing screenshot.
+    # ending up with a missing screenshot. The simulator writes into its own temporary folder, not
+    # the checkout: its services are sandboxed, and a file in the repo is not theirs to create.
     for attempt in 1 2 3 4 5; do
-        # The simulator writes into its own temporary folder, not the checkout: its services are
-        # sandboxed, and a file in the repo is not theirs to create.
-        if error="$(xcrun simctl io "$udid" screenshot "$staging/$name.png" 2>&1 > /dev/null)"; then
+        if error="$(xcrun simctl io "$device" screenshot "$staging/$name.png" 2>&1 > /dev/null)"; then
             cp "$staging/$name.png" "$shots/$name.png"
             echo "  $name.png"
             return 0
@@ -85,8 +95,18 @@ capture() {
 }
 
 echo "Capturing…"
-capture iphone-home home
-capture iphone-library library
+boot "$phone"
+capture "$phone" light home iphone-home
+capture "$phone" light library iphone-library
+capture "$phone" dark home iphone-home-dark
+xcrun simctl ui "$phone" appearance light > /dev/null
+xcrun simctl shutdown "$phone"
+
+boot "$ipad"
+# An iPad fills twelve cells at once, and their thumbnails come from YouTube's CDN: it needs
+# longer than a phone before the grid is a picture rather than a set of spinners.
+capture "$ipad" light home ipad-home 45
+capture "$ipad" light library ipad-library
 
 # The source states each screenshot's size, and AltStore lays the page out from it: keep the two
 # in step rather than letting a different simulator quietly change the layout.
