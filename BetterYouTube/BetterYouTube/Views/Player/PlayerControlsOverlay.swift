@@ -9,9 +9,10 @@ import AppKit
 /// the screen.
 ///
 /// What YouTube's player offers is all here: play and pause, ten-second skips (also a double tap
-/// on either half, as in the YouTube app), a scrubber split into the video's chapters, captions,
-/// Picture in Picture, full screen, and a settings menu with quality, captions and their
-/// translation, audio track and speed. Holding the right half plays at double speed while held.
+/// on either half, as in the YouTube app, repeated taps counting up), a scrubber split into the
+/// video's chapters, captions, Picture in Picture, full screen, and a settings menu with quality,
+/// captions and their translation, audio track and speed. Holding the right half plays at double
+/// speed while held.
 ///
 /// While YouTube plays an ad or shows its end screen, its own layer is the one with something to
 /// tap — skip, or one of its suggestions — so the controls step aside and let the taps through.
@@ -74,6 +75,8 @@ struct PlayerControlsOverlay: View {
     /// Set while the settings menu is open, which keeps the controls from hiding under it.
     @State private var isMenuOpen = false
     @State private var skipFeedback: SkipFeedback?
+    /// The skips made one after another, which the pill adds up.
+    @State private var skipRun: SkipRun?
     @GestureState private var isHolding = false
     @GestureState private var isPinching = false
     /// When a hold to speed up last ended. The finger lifting from it also ends a tap, which
@@ -820,7 +823,7 @@ struct PlayerControlsOverlay: View {
         HStack {
             if feedback.seconds > 0 { Spacer() }
             Label {
-                Text(verbatim: "\(Int(abs(feedback.seconds))) s")
+                Text(verbatim: "\(Int(abs(feedback.seconds).rounded())) s")
             } icon: {
                 Image(systemName: feedback.seconds > 0 ? "forward.fill" : "backward.fill")
             }
@@ -838,10 +841,23 @@ struct PlayerControlsOverlay: View {
     // MARK: - Showing and hiding
 
     private func skip(by seconds: Double, feedback: Bool = false) {
-        player.seek(to: player.progress.currentTime + seconds)
+        let position = player.progress.currentTime
+        player.seek(to: position + seconds)
         scheduleHide()
         guard feedback else { return }
-        let shown = SkipFeedback(seconds: seconds)
+        // Skips made one after another add up on the pill, as on YouTube: tapping the right edge
+        // three times shows "30 s".
+        let run = SkipRun(
+            continuing: skipRun,
+            skipping: seconds,
+            from: position,
+            at: .now,
+            duration: player.progress.duration
+        )
+        skipRun = run
+        // Already at that end of the video: nothing was skipped, so there is nothing to show.
+        guard Int(abs(run.seconds).rounded()) != 0 else { return }
+        let shown = SkipFeedback(seconds: run.seconds)
         withAnimation(.easeOut(duration: 0.15)) { skipFeedback = shown }
         Task {
             try? await Task.sleep(for: .milliseconds(700))
@@ -880,10 +896,46 @@ struct PlayerControlsOverlay: View {
     }
 }
 
-/// A double tap's "10 s", shown on the side it skipped towards.
+/// A double tap's "10 s", shown on the side it skipped towards. Repeated skips the same way make
+/// the pill count up — "20 s", "30 s" — as YouTube's does.
 private struct SkipFeedback: Equatable {
     let id = UUID()
     let seconds: Double
+}
+
+/// The skips made one after another, which add up: a second tap on the same side skips another
+/// interval and the pill says "20 s". The run starts over once the taps stop for a moment, or turn
+/// the other way.
+struct SkipRun: Equatable {
+    /// How long the taps have to stop for the next one to start a run of its own.
+    static let pause: TimeInterval = 1
+
+    /// Where the video was when the run began. Its total never goes past either end from there.
+    private(set) var start: Double
+    /// How far the run has skipped so far.
+    private(set) var seconds: Double
+    private(set) var lastAt: Date
+
+    /// The run `seconds` belongs to: the one under way when it carries it on, a new one otherwise.
+    init(continuing previous: SkipRun?, skipping seconds: Double, from position: Double, at now: Date, duration: Double) {
+        let carriesOn = previous.map { run in
+            now.timeIntervalSince(run.lastAt) < Self.pause
+                && (run.seconds > 0) == (seconds > 0)
+                // A video swapped in for the one the run started on starts a run of its own.
+                && (duration <= 0 || run.start <= duration)
+        } ?? false
+        let previous = carriesOn ? previous : nil
+        let start = previous?.start ?? position
+        let total = (previous?.seconds ?? 0) + seconds
+        self.start = start
+        self.lastAt = now
+        // A skip the video has no room for counts for nothing, so the pill stops at the ends.
+        if total > 0 {
+            self.seconds = duration > 0 ? min(total, max(0, duration - start)) : total
+        } else {
+            self.seconds = max(total, -start)
+        }
+    }
 }
 
 #if os(macOS)
