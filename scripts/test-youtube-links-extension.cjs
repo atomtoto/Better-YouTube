@@ -156,3 +156,17 @@ test('manifest restricts injection to YouTube top-level pages and all translatio
     assert.deepEqual(Object.keys(en).sort(), Object.keys(fr).sort());
     for (const value of Object.values(fr)) assert.ok(value.message.length);
 });
+
+test('manifest declares the numeric icons App Store validation requires', () => {
+    const manifest = JSON.parse(readFileSync(path.join(root, 'manifest.json')));
+    const sizes = Object.keys(manifest.icons ?? {});
+    assert.ok(sizes.length > 0, 'manifest.icons is required');
+    for (const size of sizes) {
+        assert.match(size, /^\d+$/, `${size} must be a numeric size`);
+        const file = path.join(root, manifest.icons[size]);
+        const png = readFileSync(file);
+        assert.equal(png.subarray(1, 4).toString(), 'PNG', `${file} must be a PNG`);
+        assert.equal(png.readUInt32BE(16), Number(size), `${file} must be ${size} pixels wide`);
+        assert.equal(png.readUInt32BE(20), Number(size), `${file} must be ${size} pixels tall`);
+    }
+});

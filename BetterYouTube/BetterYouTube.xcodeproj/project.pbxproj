@@ -140,6 +140,7 @@
 		DBF6495C80DFA30A092734B2 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 166B42AABD82F80D72120EEE /* NotificationService.swift */; };
 		DD9C34817BEF71E78E3483E7 /* Persistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61B079CDDB3B2E4D7C531283 /* Persistence.swift */; };
 		E3280213D9A7A310C9BA3F32 /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = 165752B435DD4ADBE0942B05 /* _locales */; };
+		E3280213D9A7A310C9BA3F33 /* icons in Resources */ = {isa = PBXBuildFile; fileRef = 165752B435DD4ADBE0942B06 /* icons */; };
 		E6C643B34C284F80B9BEC914 /* links.js in Resources */ = {isa = PBXBuildFile; fileRef = EFD0F142DA55AB4250E57084 /* links.js */; };
 		E6DF1A2C38434C40A17D1AE4 /* WatchPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E60F9B55772417991612119 /* WatchPlayer.swift */; };
 		E83091452729593944F09C0A /* BetterYouTubeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2460DE7F50655C47F611B382 /* BetterYouTubeApp.swift */; };
@@ -208,6 +209,7 @@
 		0FB063127DABBDF031C560FA /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		154963685A4B47E6B6A9EB99 /* WatchPayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPayload.swift; sourceTree = "<group>"; };
 		165752B435DD4ADBE0942B05 /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; path = _locales; sourceTree = "<group>"; };
+		165752B435DD4ADBE0942B06 /* icons */ = {isa = PBXFileReference; lastKnownFileType = folder; path = icons; sourceTree = "<group>"; };
 		166B42AABD82F80D72120EEE /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		16EEADCF6F664C5EBBE7ABB6 /* ICloudSyncSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSyncSection.swift; sourceTree = "<group>"; };
 		1C416EC977C1672C457D27E8 /* YouTubeAPIServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeAPIServiceTests.swift; sourceTree = "<group>"; };
@@ -379,6 +381,7 @@
 				B972C8E783CCB79D17CE1D92 /* popup.js */,
 				4CF2B85A734B5DC3EBFA7E01 /* popup.css */,
 				165752B435DD4ADBE0942B05 /* _locales */,
+				165752B435DD4ADBE0942B06 /* icons */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -773,6 +776,7 @@
 				8C27890C13049AD33BBAF8CB /* popup.js in Resources */,
 				BE3F26B5C75F8E981DFFE999 /* popup.css in Resources */,
 				E3280213D9A7A310C9BA3F32 /* _locales in Resources */,
+				E3280213D9A7A310C9BA3F33 /* icons in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

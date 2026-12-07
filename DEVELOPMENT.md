@@ -153,6 +153,12 @@ phrases) and the Watch's `Localizable.xcstrings`. French uses the informal *tu*.
 a literal in `Text`, `Label`, `Button`…, or `String(localized:)`. The test action is pinned to
 English.
 
+## Safari extension
+
+- The manifest must carry numeric `icons` or App Store validation rejects the bundle. They are the
+  app icon: `swift scripts/make-extension-icons.swift <built BetterYouTube.app>` renders 48, 96,
+  128, 256 and 512 into `YouTubeLinksExtension/Resources/icons`. Rerun it when the icon changes.
+
 ## Checks
 
 Run `scripts/check-all.sh` on a Mac before pushing to `main`. It runs Swift tests and Xcode's
