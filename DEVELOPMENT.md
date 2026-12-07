@@ -44,6 +44,11 @@ Every Mac variant keeps the App Sandbox entitlements.
 - `scripts/release-macos.sh <version>` builds, signs, uploads `Better.YouTube-macOS.zip` to the
   release, signs the archive with the EdDSA key, then adds the item to the appcast and pushes it.
   `--dry-run` stops before anything is published.
+- Notarization runs when the identity is a Developer ID Application, the only signature Apple
+  notarizes: `notarytool` submits, `stapler` attaches the ticket, and the archive Sparkle signs is
+  made again afterwards so it carries it. Credentials live in the `betteryoutube-notary` keychain
+  profile (`BY_NOTARY_PROFILE` renames it), stored once with `xcrun notarytool store-credentials …`
+  — the script prints the command when it finds none. `--no-notarize` skips the step.
 - Sparkle checks the new version against the **installed** app's designated requirement, so every
   release must carry the same certificate. The script uses the project team's Developer ID, Apple
   Distribution or Apple Development identity (`BY_MAC_SIGN_IDENTITY` overrides) and refuses an ad-hoc

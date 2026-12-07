@@ -3,8 +3,9 @@
 # archive to the GitHub release, and adds the release to the appcast installed copies read
 # (docs/appcast.xml, served at https://atomtoto.github.io/Better-YouTube/appcast.xml).
 #
-#   scripts/release-macos.sh 1.4              # publish v1.4
-#   scripts/release-macos.sh 1.4 --dry-run    # build and sign only, print the appcast entry
+#   scripts/release-macos.sh 1.4                  # publish v1.4
+#   scripts/release-macos.sh 1.4 --dry-run        # everything but the upload and the push
+#   scripts/release-macos.sh 1.4 --no-notarize    # skip notarization
 #
 # Set MARKETING_VERSION and CURRENT_PROJECT_VERSION to 1.4 first, and the release notes on GitHub
 # afterwards (the script creates the release with generated notes when it doesn't exist).
@@ -14,6 +15,13 @@
 # BY_MAC_SIGN_IDENTITY when it is set; otherwise the first Developer ID Application, Apple
 # Distribution or Apple Development certificate of the project's team is used. Ad-hoc signatures
 # are refused here rather than published: Sparkle can never accept them.
+#
+# Notarization only happens with a Developer ID Application signature, the only one Apple accepts;
+# with any other certificate the script says so and publishes without it. Store the credentials
+# once, in the profile it reads (BY_NOTARY_PROFILE overrides the name):
+#
+#   xcrun notarytool store-credentials betteryoutube-notary \
+#       --apple-id <your Apple ID> --team-id <Developer ID team> --password <app-specific password>
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,13 +30,22 @@ appcast="$root/docs/appcast.xml"
 asset_name="Better.YouTube-macOS.zip"
 
 version="${1:-}"
-mode="${2:-}"
-if [ -z "$version" ] || { [ -n "$mode" ] && [ "$mode" != "--dry-run" ]; }; then
-    echo "Usage: scripts/release-macos.sh <version> [--dry-run]" >&2
+if [ -z "$version" ] || [ "${version#--}" != "$version" ]; then
+    echo "Usage: scripts/release-macos.sh <version> [--dry-run] [--no-notarize]" >&2
     exit 2
 fi
-[ "$mode" = "--dry-run" ] && dry_run=true || dry_run=false
+shift
+dry_run=false
+notarize=true
+for flag in "$@"; do
+    case "$flag" in
+        --dry-run) dry_run=true ;;
+        --no-notarize) notarize=false ;;
+        *) echo "Unknown option '$flag'." >&2; exit 2 ;;
+    esac
+done
 tag="v$version"
+notary_profile="${BY_NOTARY_PROFILE:-betteryoutube-notary}"
 
 if [ "$(uname -s)" != Darwin ]; then
     echo "Releasing needs macOS and Xcode." >&2
@@ -136,10 +153,20 @@ def expand(value):
 sys.stdout.buffer.write(plistlib.dumps(expand(entitlements)))
 PY
 
+# Apple notarizes Developer ID signatures only. With any other certificate the release goes out
+# as it always did: signed, but Gatekeeper asks for a right-click → Open the first time.
+if "$notarize" && [ "${identity#Developer ID Application:}" = "$identity" ]; then
+    echo "Not notarizing: '$identity' is not a Developer ID Application certificate." >&2
+    notarize=false
+fi
+
 # Nested code first: Sparkle's framework and its services, the Safari extension, then the app.
 # `--deep` is what walks them in that order; Sparkle's own services are re-signed with our
 # certificate, which its documentation allows outside an Archive/Export workflow.
-codesign --force --deep --sign "$identity" --options runtime --entitlements "$entitlements" "$app"
+sign_flags=(--force --deep --sign "$identity" --options runtime --entitlements "$entitlements")
+# A secure timestamp, which notarization wants on every signature.
+"$notarize" && sign_flags+=(--timestamp)
+codesign "${sign_flags[@]}" "$app"
 codesign --verify --deep --strict "$app"
 
 requirement="$(codesign -d -r- "$app" 2>&1 | sed -n 's/^designated => //p')"
@@ -156,6 +183,37 @@ mkdir -p "$work/upload"
 zip="$work/upload/$asset_name"
 # `ditto` keeps the signature and the resource forks a .app needs; `zip -r` doesn't.
 ditto -c -k --keepParent "$app" "$zip"
+
+if "$notarize"; then
+    echo "Submitting to Apple for notarization; this takes a few minutes…"
+    submission="$work/notarization.log"
+    if ! xcrun notarytool submit "$zip" --keychain-profile "$notary_profile" --wait > "$submission" 2>&1; then
+        tail -20 "$submission" >&2
+        echo "Notarizing needs credentials in the '$notary_profile' profile:" >&2
+        echo "  xcrun notarytool store-credentials $notary_profile --apple-id … --team-id … --password …" >&2
+        exit 1
+    fi
+    if ! grep -q "status: Accepted" "$submission"; then
+        tail -5 "$submission" >&2
+        submission_id="$(sed -n 's/^ *id: //p' "$submission" | head -1)"
+        if [ -n "$submission_id" ]; then
+            xcrun notarytool log "$submission_id" --keychain-profile "$notary_profile" 2>&1 | tail -40 >&2
+        fi
+        echo "Apple did not accept the app for notarization." >&2
+        exit 1
+    fi
+    # The ticket is stapled into the bundle, so the archive is made again afterwards — and that
+    # second archive is the one Sparkle signs and serves.
+    xcrun stapler staple "$app"
+    codesign --verify --deep --strict "$app"
+    rm -f "$zip"
+    ditto -c -k --keepParent "$app" "$zip"
+    assessment="$(spctl -a -vvv -t exec "$app" 2>&1 || true)"
+    printf '%s\n' "$assessment" | sed 's/^/  /'
+    case "$assessment" in
+        *rejected*) echo "Gatekeeper still refuses the app after notarization." >&2; exit 1 ;;
+    esac
+fi
 
 # --- Sign the archive with Sparkle's key ---------------------------------------------------
 sparkle_version="$(python3 - "$root/BetterYouTube/BetterYouTube.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved" <<'PY'
