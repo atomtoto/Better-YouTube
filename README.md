@@ -22,6 +22,16 @@ Watch app handles library, search and offline audio.
 - **Demo mode** — real videos, no account or key needed (`betteryoutube://demo`)
 - **English and French** everywhere
 
+## Install (iPhone, iPad)
+
+Releases for iPhone and iPad ship through **AltStore PAL**, the alternative marketplace Apple
+allows in the EU (it also serves Japan and Brazil), rather than the App Store. In AltStore PAL,
+open *Sources*, tap **+**, and add:
+
+    https://atomtoto.github.io/Better-YouTube/altstore-source.json
+
+It needs iOS or iPadOS 26. Everywhere else, build it from source below.
+
 ## Getting started
 
 Requires Xcode 27+, iOS 26+ / macOS 26+ / watchOS 26+.
@@ -106,6 +116,8 @@ GitHub Actions runs `scripts/check-all.sh --portable` on Linux for pushes and pu
 
 `scripts/build-demo-catalog.py` rebuilds the demo catalogue. `scripts/release-macos.sh <version>`
 publishes a Mac release the installed copies can update themselves from.
+`scripts/release-altstore.sh <version>` publishes an iPhone and iPad build through AltStore PAL,
+and `scripts/capture-altstore-screenshots.sh` refreshes the screenshots its store page shows.
 
 Conventions, design decisions and on-device checks are in [DEVELOPMENT.md](DEVELOPMENT.md).
 

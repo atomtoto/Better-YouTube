@@ -1,0 +1,50 @@
+{
+  "name": "Better YouTube",
+  "subtitle": "An unofficial YouTube client",
+  "description": "Better YouTube is an unofficial, open-source YouTube client for iPhone and iPad, built with SwiftUI to feel like a first-party Apple app. It has no server of its own: the app talks to Google's YouTube Data API directly from your device, and its developer never receives your data.\n\nThis source is the project's own. The code, the site and the privacy policy live at https://github.com/atomtoto/Better-YouTube.",
+  "iconURL": "https://atomtoto.github.io/Better-YouTube/altstore-icon.png",
+  "website": "https://atomtoto.github.io/Better-YouTube/",
+  "tintColor": "#FF1F2B",
+  "nsfw": false,
+  "featuredApps": [
+    "atomtoto.BetterYouTube"
+  ],
+  "apps": [
+    {
+      "name": "Better YouTube",
+      "bundleIdentifier": "atomtoto.BetterYouTube",
+      "marketplaceID": "",
+      "developerName": "atomtoto",
+      "subtitle": "An unofficial YouTube client",
+      "localizedDescription": "An unofficial YouTube client for iPhone and iPad, built with SwiftUI to feel like a first-party Apple app.\n\n• Home — For You, built from YouTube's charts for the categories you watch and new uploads from the channels you watch most, plus Subscriptions and your real home feed\n• Search — filters, recent searches, suggestions; a pasted YouTube link opens straight to its video\n• Playback — YouTube's official embed under native controls: chapters, captions, quality, speed, Picture in Picture, full screen, a sleep timer, and resume where you left off\n• Library — subscriptions, playlists and liked videos from your Google account; favourites, Watch Later and history synced through iCloud\n• Downloads — real files in a Downloads folder, played offline anywhere they appear in the app\n• Background playback — keeps playing with the iPhone locked, with lock-screen controls\n• Shortcuts, Siri, Spotlight and Handoff\n• English and French\n\nDEMO MODE\nOpen betteryoutube://demo to see the app with real videos and no account: every screen is filled from a catalogue that ships with the app.\n\nYOUR OWN GOOGLE CLOUD PROJECT\nBetter YouTube has no server and no account of its own, and its developer never sees your data. To use your Google account, the app asks for the OAuth client ID of a Google Cloud project you create — the setup is on the website. Without one, the demo still works, and an API key gives public browsing without an account.\n\nWHAT IT NEEDS\niOS or iPadOS 26 or later. Distributed in the EU, Japan and Brazil through AltStore PAL. Free, with no in-app purchases and no advertising.\n\nPRIVACY\nNo server, no analytics, no tracking: the developer never receives your data. The privacy policy is at https://atomtoto.github.io/Better-YouTube/privacy.html\n\nBetter YouTube is not affiliated with, endorsed by or sponsored by YouTube or Google. YouTube is a trademark of Google LLC.",
+      "iconURL": "https://atomtoto.github.io/Better-YouTube/altstore-icon.png",
+      "tintColor": "#FF1F2B",
+      "category": "entertainment",
+      "screenshots": {
+        "iphone": [
+          {
+            "imageURL": "https://atomtoto.github.io/Better-YouTube/screenshots/iphone-home.png",
+            "width": 1320,
+            "height": 2868
+          },
+          {
+            "imageURL": "https://atomtoto.github.io/Better-YouTube/screenshots/iphone-library.png",
+            "width": 1320,
+            "height": 2868
+          }
+        ]
+      },
+      "versions": [],
+      "appPermissions": {
+        "entitlements": [
+          "aps-environment",
+          "com.apple.developer.icloud-container-identifiers",
+          "com.apple.developer.icloud-services"
+        ],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "Better YouTube connects to the download service you configured, when it runs on this network."
+        }
+      }
+    }
+  ]
+}

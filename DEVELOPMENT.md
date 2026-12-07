@@ -56,6 +56,43 @@ Every Mac variant keeps the App Sandbox entitlements.
 - Releases build with `BY_ICLOUD=NO`. Hand signing has no provisioning profile, so iCloud and push
   have no entitlements to go with them; the app reads what it was signed with and hides iCloud sync.
 
+## AltStore PAL
+
+- The iPhone and iPad app is published through [AltStore PAL](https://faq.altstore.io/developers/distribute-with-altstore-pal),
+  the alternative marketplace Apple allows in the EU (Japan and Brazil too): the App Store is
+  not involved, but Apple still notarizes every build, and AltStore still reviews it against its
+  own guidelines. The Mac keeps its Sparkle releases.
+- The route: the app is uploaded to App Store Connect, notarized, and App Store Connect turns it
+  into an **Alternative Distribution Package (ADP)** — a folder with `manifest.json`, `signature`
+  and `variant/<uuid>.ipa`. AltStore's REST API hands that package over once its marketplace
+  notification arrives. Its files are uploaded to the same GitHub release as the Mac build, and
+  the source lists them through `assetURLs`, because a release flattens the folder.
+- The source is `docs/altstore-source.json`, served at
+  `https://atomtoto.github.io/Better-YouTube/altstore-source.json`; users add it once in AltStore
+  PAL → Sources. `scripts/release-altstore.sh` writes it and `scripts/check-altstore-source.py`
+  checks it (in `scripts/check-all.sh` too).
+- **Entitlements and usage descriptions must match the IPA exactly**, or AltStore refuses to
+  install. Both are read from the notarized IPA rather than written by hand, minus the three keys
+  every signature carries (`application-identifier`, the team identifier, `get-task-allow`).
+  Enabling CarPlay adds its two entitlements and regenerates the profile: publish again after it.
+- One-time setup, all outside the repo:
+  1. An App Store Connect record for `atomtoto.BetterYouTube` (the device identifier), with iCloud
+     and push on its App ID, the CloudKit schema deployed to production, and **Review Type** set to
+     *Notarization* under App Review.
+  2. Register the Developer ID with AltStore (`POST https://api.altstore.io/register`) and paste
+     the token into App Store Connect → Users and Access → Integrations → Marketplace, with this
+     app selected and notifications on.
+  3. An App Store Connect API key, in `BY_ASC_KEY_ID` and `BY_ASC_ISSUER` for the upload.
+- Releases: `scripts/release-altstore.sh <version>` archives and uploads; once Apple has
+  notarized it, `scripts/release-altstore.sh <version> --adp-id <ADP ID>` hosts the package and
+  commits the new source. The build number must be new for every upload Apple receives, so bump
+  `CURRENT_PROJECT_VERSION` as well as `MARKETING_VERSION`.
+- `scripts/capture-altstore-screenshots.sh` re-captures the store screenshots from the demo in a
+  shut-down iPhone Pro Max simulator (English, no account) and writes their sizes back into the
+  source. `docs/altstore-icon.png` is the app icon at 1024, exported from the icon.
+- AltStore's guidelines require the rights to the app's name and content; the app is unofficial
+  and says so in its description.
+
 ## iCloud sync
 
 - `CKSyncEngine`, custom zone **`BetterYouTubeLibrary`** in the private database. Record type

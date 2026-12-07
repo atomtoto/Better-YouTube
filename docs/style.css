@@ -33,6 +33,7 @@ main {
 h1 { font-size: 2.2em; line-height: 1.15; margin: 0 0 0.4em; }
 h2 { font-size: 1.35em; margin: 2em 0 0.5em; }
 .lead { font-size: 1.15em; color: var(--secondary); }
+.install { background: var(--fill); padding: 12px 16px; border-radius: 12px; }
 .updated { color: var(--secondary); font-size: 0.9em; }
 a { color: var(--link); }
 

@@ -19,6 +19,8 @@ fi
 
 node --test scripts/test-youtube-links-extension.cjs
 python3 resolver/test_server.py
+# The AltStore source is what iPhone users install from: a wrong field there installs nothing.
+python3 scripts/check-altstore-source.py
 if ! "$portable"; then
     # The download fixtures listen on loopback inside the sandboxed test host.
     xcodebuild test -project BetterYouTube/BetterYouTube.xcodeproj \
