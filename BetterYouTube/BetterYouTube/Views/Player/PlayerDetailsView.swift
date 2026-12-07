@@ -561,12 +561,10 @@ struct PlayerActionRow: View {
     /// like liking a video on YouTube and never left the phone.
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
+            FadingPillRow(margin: extendsToEdges ? Theme.Spacing.gutter : 0) {
                 HStack(spacing: 8) { pills }
                     .padding(.vertical, 2)
             }
-            .contentMargins(.horizontal, extendsToEdges ? Theme.Spacing.gutter : 0, for: .scrollContent)
-            .padding(.horizontal, extendsToEdges ? -Theme.Spacing.gutter : 0)
 
             // Nearly always "sign in with Google", which is the one thing worth saying here.
             if let ratingError = viewModel.ratingError {
@@ -664,6 +662,57 @@ struct PlayerActionRow: View {
         ) {
             player.startPictureInPicture()
         }
+    }
+}
+
+/// The row the pills scroll in, with both of its ends a deliberate choice: cut dead at the edge —
+/// a half pill butted against the close button in the player's shelf — or faded out, which says
+/// the row carries on. Each end only fades once the content has run past it, so a row that fits,
+/// and a row at rest, stay exactly as they were.
+private struct FadingPillRow<Content: View>: View {
+    /// Room the row keeps around the pills, to bleed out to the screen's edges.
+    var margin: CGFloat = 0
+    @ViewBuilder let content: Content
+
+    /// How wide the fade gets at an end the content has run past.
+    private let fade: CGFloat = 24
+    @State private var contentWidth: CGFloat = 0
+    @State private var rowWidth: CGFloat = 0
+    /// How far the row has been scrolled, from its leading end.
+    @State private var offset: CGFloat = 0
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
+        }
+        .contentMargins(.horizontal, margin, for: .scrollContent)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.x + geometry.contentInsets.leading
+        } action: { _, current in
+            offset = current
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+        .mask { fadeOut }
+        .padding(.horizontal, -margin)
+    }
+
+    /// Clear where the content runs past the row, opaque everywhere else.
+    private var fadeOut: LinearGradient {
+        var stops = [Gradient.Stop(color: .black, location: 0), Gradient.Stop(color: .black, location: 1)]
+
+        if rowWidth > 0 {
+            let scrolledOut = min(fade, max(0, offset), rowWidth / 2)
+            let stillToCome = min(fade, max(0, contentWidth + 2 * margin - rowWidth - offset), rowWidth - scrolledOut)
+            stops = [
+                .init(color: .clear, location: 0),
+                .init(color: .black, location: scrolledOut / rowWidth),
+                .init(color: .black, location: 1 - stillToCome / rowWidth),
+                .init(color: .clear, location: 1)
+            ]
+        }
+
+        return LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
     }
 }
 
