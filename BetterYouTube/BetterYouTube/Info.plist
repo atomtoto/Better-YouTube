@@ -26,6 +26,12 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- App Store Connect export compliance: the app only uses encryption provided by
+	     Apple's OS (HTTPS, CryptoKit SHA-256 for the OAuth PKCE challenge), so no
+	     documentation is required. This key is read at upload time and pre-answers the
+	     export compliance question for every new build. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
