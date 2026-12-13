@@ -1002,6 +1002,8 @@ private struct ChapterScrubber: View {
             let fraction = duration > 0 ? min(1, max(0, time / duration)) : 0
             let isScrubbing = scrubTime != nil
             let pointedTime = pointedFraction.map { $0 * duration }
+            let isPointing = pointedTime != nil
+            let thumbSize: CGFloat = isScrubbing ? 28 : (isPointing ? 14 : 12)
 
             ZStack(alignment: .leading) {
                 HStack(spacing: Self.gap) {
@@ -1012,14 +1014,14 @@ private struct ChapterScrubber: View {
                             .frame(width: max(0, segment.width(in: width, duration: duration, gap: Self.gap)))
                     }
                 }
-                .frame(height: isScrubbing || pointedTime != nil ? 6 : 4)
+                .frame(height: isScrubbing || isPointing ? 6 : 4)
 
                 // A plain dot at rest; held, it grows into a glass lens over the bar.
                 Circle()
                     .fill(.tint.opacity(isScrubbing ? 0 : 1))
                     .glassEffect(isScrubbing ? .regular.tint(.red) : .identity, in: Circle())
-                    .frame(width: isScrubbing ? 28 : 12, height: isScrubbing ? 28 : 12)
-                    .offset(x: fraction * width - (isScrubbing ? 14 : 6))
+                    .frame(width: thumbSize, height: thumbSize)
+                    .offset(x: fraction * width - thumbSize / 2)
             }
             .frame(maxHeight: .infinity)
             #if os(macOS)
@@ -1027,6 +1029,7 @@ private struct ChapterScrubber: View {
                 if let hoverFraction, !isScrubbing, duration > 0 {
                     hoverLabel(time: hoverFraction * duration)
                         .fixedSize()
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
                         .position(x: min(max(hoverFraction * width, 48), max(width - 48, 48)), y: -16)
                         .allowsHitTesting(false)
                 }
@@ -1052,6 +1055,8 @@ private struct ChapterScrubber: View {
                     }
             )
             .animation(.snappy(duration: 0.2), value: isScrubbing)
+            // The pointer arriving thickens the bar and pops up the time above it, as YouTube's does.
+            .animation(.easeOut(duration: 0.15), value: isPointing)
         }
         .frame(height: 28)
         .accessibilityRepresentation {
