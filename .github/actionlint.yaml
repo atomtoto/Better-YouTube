@@ -1,0 +1,5 @@
+# The release workflow targets the Mac's own runner by label; actionlint needs to be told the
+# label exists. See DEVELOPMENT.md → Releases.
+self-hosted-runner:
+  labels:
+    - betteryoutube

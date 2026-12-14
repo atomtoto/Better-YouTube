@@ -95,6 +95,47 @@ Every Mac variant keeps the App Sandbox entitlements.
 - AltStore's guidelines require the rights to the app's name and content; the app is unofficial
   and says so in its description.
 
+## Releases
+
+- One tag publishes both platforms: bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`
+  together (TestFlight refuses a build number Apple already has), commit, then
+  `git tag v1.5 && git push origin v1.5`. The tag has to be the commit `main` points at, because
+  the Mac half commits the appcast entry on `main`.
+- `.github/workflows/release.yml` runs on the self-hosted runner, in two jobs:
+  1. `scripts/release-macos.sh 1.5` — builds, signs, notarizes, creates the GitHub release and
+     uploads `Better.YouTube-macOS.zip`, then commits and pushes the appcast entry.
+  2. `scripts/archive-ios.sh` — archives and exports `Better.YouTube-1.5.ipa`, uploads it to App
+     Store Connect with `altool`, and attaches the same file to that release. The build then
+     appears in TestFlight on its own.
+- TestFlight here means **internal testers**: the App Store Connect users with access to the app
+  (100 at most) receive every processed build, with no Beta App Review and no public link.
+  `ITSAppUsesNonExemptEncryption` in `Info.plist` already answers export compliance, so nothing is
+  left to click after the upload.
+- The build the workflow uploads is also the one Apple notarizes for AltStore PAL: don't run
+  `scripts/release-altstore.sh 1.5` afterwards (it would upload a second time and Apple would
+  refuse the same build number). Submit the version for notarization, then run
+  `scripts/release-altstore.sh 1.5 --adp-id <ADP ID>`, which only hosts the package and rewrites
+  the source.
+- A version is published once: re-running the workflow stops where the release already exists, and
+  Apple refuses a build number it already has. Fix what failed, bump the build number, and tag
+  again.
+- One-time setup, outside the repo:
+  1. A self-hosted runner on the Mac: *Settings → Actions → Runners → New self-hosted runner*
+     prints the `config.sh` command; add the label the workflow asks for
+     (`./config.sh --labels betteryoutube …`), then `./svc.sh install && ./svc.sh start`.
+  2. That Mac holds the Developer ID certificate, Sparkle's private key, and Xcode signed into the
+     developer account (automatic signing with `-allowProvisioningUpdates`). Keep it awake and its
+     login keychain unlocked, or signing and notarization fail. The notarization profile is
+     missing on a Mac that only ever released with `--no-notarize`; create it from the same App
+     Store Connect key, `xcrun notarytool store-credentials betteryoutube-notary --key
+     AuthKey_<id>.p8 --key-id <id> --issuer <uuid>` (`--help` has the Apple-ID variant).
+  3. The App Store Connect key, as repository secrets: `BY_ASC_KEY_ID`, `BY_ASC_ISSUER` and
+     `BY_ASC_KEY_P8` (`gh secret set BY_ASC_KEY_P8 < AuthKey_<id>.p8`, a key with the *App
+     Manager* role).
+- The runner is registered to this repository alone, and `release.yml` only runs on tags, which
+  take write access to push. No other workflow of a public repository belongs on it: pull requests
+  from forks would run there.
+
 ## iCloud sync
 
 - `CKSyncEngine`, custom zone **`BetterYouTubeLibrary`** in the private database. Record type

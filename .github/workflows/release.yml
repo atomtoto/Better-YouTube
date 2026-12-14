@@ -1,0 +1,102 @@
+name: Release
+
+# Pushing a tag publishes both platforms from the Mac that holds the signing identities:
+#
+#   git tag v1.5 && git push origin v1.5
+#
+# scripts/release-macos.sh runs first and creates the release; scripts/archive-ios.sh then builds
+# the iPhone/iPad app, sends it to TestFlight for internal testers and attaches the same IPA to
+# that release. The runner, its keychain and the App Store Connect key are set up once:
+# DEVELOPMENT.md → Releases says what has to be there.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+# Two releases at once would fight over the same build folder and appcast commit.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    # The self-hosted runner on the Mac: the Developer ID certificate, the notarytool profile and
+    # Sparkle's private key live in its keychain, and none of them are in secrets.
+    runs-on: [self-hosted, macOS, betteryoutube]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Build, notarize and publish the Mac release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          # The script adds the appcast entry with a commit on main, so it runs from there: the
+          # tag has to be the commit main points at.
+          [ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$(git rev-parse HEAD)" ] || {
+              echo "$tag is not the tip of main. Tag the commit you are releasing." >&2
+              exit 1
+          }
+          # Creates the release when it doesn't exist, uploads Better.YouTube-macOS.zip, staples
+          # the notarization ticket and pushes the appcast entry.
+          scripts/release-macos.sh "${tag#v}"
+
+  ios:
+    needs: macos
+    # Same Mac: automatic signing with the team from Config/Local.xcconfig needs the account Xcode
+    # is signed into, and the export needs the App ID of the App Store Connect record.
+    runs-on: [self-hosted, macOS, betteryoutube]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive and export the IPA
+        run: |
+          set -euo pipefail
+          scripts/archive-ios.sh --output "$RUNNER_TEMP/ios"
+      - name: Send the build to TestFlight
+        env:
+          BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
+          BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
+          BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          ipa="$RUNNER_TEMP/ios/Better.YouTube-$version.ipa"
+          [ -f "$ipa" ] || { echo "No IPA at $ipa." >&2; exit 1; }
+          [ -n "${BY_ASC_KEY_ID:-}" ] && [ -n "${BY_ASC_ISSUER:-}" ] && [ -n "${BY_ASC_KEY_P8:-}" ] || {
+              echo "Set BY_ASC_KEY_ID, BY_ASC_ISSUER and BY_ASC_KEY_P8 in the repository secrets." >&2
+              echo "  App Store Connect → Users and Access → Integrations → App Store Connect API" >&2
+              exit 1
+          }
+          key="$RUNNER_TEMP/AuthKey_$BY_ASC_KEY_ID.p8"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf '%s\n' "$BY_ASC_KEY_P8" > "$key"
+          # Apple processes the build by itself, and internal testers then receive it without a
+          # review: nothing is left to click once this upload succeeds.
+          xcrun altool --upload-app -f "$ipa" -t ios \
+              --api-key "$BY_ASC_KEY_ID" --api-issuer "$BY_ASC_ISSUER" --p8-file-path "$key"
+      - name: Attach the IPA to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          ipa="$RUNNER_TEMP/ios/Better.YouTube-$version.ipa"
+          # The Mac job created the release a few minutes ago; --clobber keeps a re-run of a
+          # failed job from failing on the asset it already uploaded.
+          gh release upload "v$version" "$ipa" --clobber
+          {
+              echo "### v$version"
+              echo
+              echo "- Mac: \`Better.YouTube-macOS.zip\`, notarized and in the Sparkle appcast"
+              echo "- iPhone/iPad: \`$(basename "$ipa")\`, sent to TestFlight for internal testers"
+              echo "- https://github.com/$GITHUB_REPOSITORY/releases/tag/v$version"
+          } >> "$GITHUB_STEP_SUMMARY"
