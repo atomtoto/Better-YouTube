@@ -73,6 +73,7 @@
 		A11000000000000000000001 /* PlayerShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11000000000000000000002 /* PlayerShell.swift */; };
 		A11200000000000000000001 /* PlayerWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11200000000000000000002 /* PlayerWebView.swift */; };
 		A11300000000000000000001 /* PlayerWebBridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11300000000000000000002 /* PlayerWebBridgeTests.swift */; };
+		A11400000000000000000001 /* YouTubePagePlaybackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11400000000000000000002 /* YouTubePagePlaybackTests.swift */; };
 		A1B2C3D4E5F600112202CC02 /* AboutSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600112202BB02 /* AboutSection.swift */; };
 		A1B2C3D4E5F600112203CC03 /* APIKeySection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600112203BB03 /* APIKeySection.swift */; };
 		A1B2C3D4E5F600112204CC04 /* AccountSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F600112204BB04 /* AccountSection.swift */; };
@@ -272,6 +273,7 @@
 		A11000000000000000000002 /* PlayerShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerShell.swift; sourceTree = "<group>"; };
 		A11200000000000000000002 /* PlayerWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerWebView.swift; sourceTree = "<group>"; };
 		A11300000000000000000002 /* PlayerWebBridgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerWebBridgeTests.swift; sourceTree = "<group>"; };
+		A11400000000000000000002 /* YouTubePagePlaybackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubePagePlaybackTests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F600112202BB02 /* AboutSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutSection.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F600112203BB03 /* APIKeySection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIKeySection.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F600112204BB04 /* AccountSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSection.swift; sourceTree = "<group>"; };
@@ -545,6 +547,7 @@
 				6A96EB9FD75B692A4E78D34A /* PlaybackOptionsTests.swift */,
 				CA1200000000000000000004 /* CarPlayPlaybackTests.swift */,
 				A11300000000000000000002 /* PlayerWebBridgeTests.swift */,
+				A11400000000000000000002 /* YouTubePagePlaybackTests.swift */,
 				6674D421281E4885BA4BE4EB /* ICloudSyncServiceTests.swift */,
 				505540D7FD3146C3A3DA4107 /* CloudLibrarySyncTests.swift */,
 				D10CA2000000000000000002 /* LocalDownloadTests.swift */,
@@ -859,6 +862,7 @@
 				66B498DBEE6CB5AC8F82FC30 /* PlaybackOptionsTests.swift in Sources */,
 				CA1200000000000000000003 /* CarPlayPlaybackTests.swift in Sources */,
 				A11300000000000000000001 /* PlayerWebBridgeTests.swift in Sources */,
+				A11400000000000000000001 /* YouTubePagePlaybackTests.swift in Sources */,
 				D718ABA5C1C041D68CC808C5 /* ICloudSyncServiceTests.swift in Sources */,
 				426FB6EDC6984A72A626DD0F /* CloudLibrarySyncTests.swift in Sources */,
 				D10CA2000000000000000001 /* LocalDownloadTests.swift in Sources */,

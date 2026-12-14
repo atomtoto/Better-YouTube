@@ -1830,6 +1830,9 @@ final class PlayerManager: ObservableObject {
     /// `@Published` value still redraws every view watching the player — several times a second.
     private func setPlaying(_ playing: Bool) {
         guard isPlaying != playing else { return }
+        // YouTube's page in the feed gives up its sound: a video playing there — a preview, or
+        // one started on the page before this one — cannot be seen under the player, only heard.
+        if playing { YouTubePagePlayback.pause() }
         #if os(iOS)
         if !playing, !isLocal { embedPausedAt = .now }
         #endif

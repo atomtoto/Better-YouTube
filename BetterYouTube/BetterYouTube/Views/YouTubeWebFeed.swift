@@ -61,6 +61,39 @@ struct YouTubeWebFeedView: View {
     }
 }
 
+/// YouTube's page, as far as the app's player is concerned: something to quieten.
+///
+/// The page plays by itself — a preview under the pointer, a video started before the app's
+/// player took the screen — and nothing of it can be seen once the player covers it, while all of
+/// it can be heard. The page belongs to the view that made it, so it registers here for the
+/// player to reach; the reference is weak, and both go away together.
+@MainActor
+enum YouTubePagePlayback {
+    private static weak var webView: WKWebView?
+
+    /// Called by the page as it is made: from then on, this is the page that has to fall silent.
+    static func adopt(_ webView: WKWebView) {
+        self.webView = webView
+    }
+
+    /// Pauses whatever the page is playing, and does nothing at all when it plays nothing.
+    static func pause() {
+        guard let webView else { return }
+        webView.evaluateJavaScript(pauseScript, completionHandler: nil)
+    }
+
+    /// The media element rather than YouTube's own pause button: the page's controls are behind
+    /// the app's player by then, and a video element paused is paused however it's controlled.
+    /// `paused` is read first, so a page that is merely sitting there is left entirely alone.
+    private static let pauseScript = """
+    (function () {
+      document.querySelectorAll('video,audio').forEach(function (media) {
+        if (!media.paused) { media.pause(); }
+      });
+    })();
+    """
+}
+
 @MainActor
 final class YouTubeWebNavigationModel: ObservableObject {
     @Published private(set) var canGoBack = false
@@ -137,6 +170,8 @@ private struct YouTubeWebPage {
 
         @MainActor
         func attach(_ webView: WKWebView) {
+            // Only the feed's page hands its videos to the player; the sign-in one is left out.
+            if interceptsVideoTaps { YouTubePagePlayback.adopt(webView) }
             navigation?.adopt(webView)
             backObservation = webView.observe(\.canGoBack, options: [.initial, .new]) { [weak self] _, _ in
                 Task { @MainActor in self?.navigation?.update() }
@@ -210,6 +245,14 @@ private struct YouTubeWebPage {
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let videoId = message.body as? String else { return }
+            handOff(videoId)
+        }
+
+        /// Gives a tapped video to the app's player, with the page quietened first: the player
+        /// only has the id at this point and waits on its lookup, and a video already playing on
+        /// the page would be heard over it until the player's own starts.
+        private func handOff(_ videoId: String) {
+            YouTubePagePlayback.pause()
             Task { @MainActor in await PlayerManager.shared.open(videoId: videoId) }
         }
 
@@ -251,7 +294,7 @@ private struct YouTubeWebPage {
                 return
             }
             decisionHandler(.cancel)
-            Task { @MainActor in await PlayerManager.shared.open(videoId: videoId) }
+            handOff(videoId)
         }
     }
 }
