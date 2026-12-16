@@ -3,9 +3,11 @@ import SwiftUI
 /// Search, in the system's own search field: along the bottom on a phone, where the search tab
 /// turns into it, and in the window's toolbar on a Mac. Opening the tab raises the keyboard and
 /// shows recent searches — nothing is fetched until you ask.
+///
+/// The field takes the whole screen here, as one view rather than a group of them: put on a
+/// group, the field is put on each of its branches — the recent searches, the spinner, the
+/// results — and changing branch took the field, and the keyboard with it, off the screen.
 struct SearchView: View {
-    private var player: PlayerManager { .shared }
-    @EnvironmentObject private var recents: RecentSearchStore
     /// Owned by the root view, which runs searches from links and Siri and puts the field away
     /// when a link leaves the search tab.
     @ObservedObject var viewModel: SearchViewModel
@@ -15,57 +17,41 @@ struct SearchView: View {
     #endif
 
     var body: some View {
-        Group {
-            if viewModel.isSearching && viewModel.results.isEmpty {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let message = viewModel.errorMessage, viewModel.results.isEmpty {
-                ContentUnavailableView("Search Failed", systemImage: "exclamationmark.triangle", description: Text(message))
-            } else if viewModel.results.isEmpty && viewModel.hasSearched {
-                ContentUnavailableView(
-                    "No Results",
-                    systemImage: "magnifyingglass",
-                    description: Text("Try a different search term.")
-                )
-            } else if viewModel.results.isEmpty {
-                recentSearches
-            } else {
-                results
+        SearchScreen(viewModel: viewModel, isFieldFocused: $isFieldFocused)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.appBackground)
+            .searchFocused($isFieldFocused)
+            .navigationTitle("Search")
+            .searchField(viewModel, placement: fieldPlacement)
+            // A search on its way — submitted, a suggestion or a recent search tapped, a filter
+            // changed — puts the keyboard away, so the results it brings are not hidden behind it.
+            .onChange(of: viewModel.isSearching) { _, searching in
+                if searching { isFieldFocused = false }
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.appBackground)
-        .searchFocused($isFieldFocused)
-        .navigationTitle("Search")
-        .searchField(viewModel, placement: fieldPlacement)
-        // A search on its way — submitted, a suggestion or a recent search tapped, a filter
-        // changed — puts the keyboard away, so the results it brings are not hidden behind it.
-        .onChange(of: viewModel.isSearching) { _, searching in
-            if searching { isFieldFocused = false }
-        }
-        .navigationDestination(for: Channel.self) { ChannelView(channelId: $0.id, initialChannel: $0) }
-        .navigationDestination(item: $viewModel.linkedChannel) { channel in
-            ChannelView(channelId: channel.id, initialChannel: channel.title.isEmpty ? nil : channel)
-        }
-        .navigationDestination(item: $viewModel.linkedPlaylist) { PlaylistDetailView(playlist: $0) }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { filtersMenu }
-        }
-        .alert("Couldn't Open Link", isPresented: Binding(
-            get: { viewModel.linkError != nil },
-            set: { if !$0 { viewModel.linkError = nil } }
-        )) {
-            Button("OK", role: .cancel) { viewModel.linkError = nil }
-        } message: {
-            Text(viewModel.linkError ?? "")
-        }
-        .onAppear {
-            // Ready to type on arrival — unless there is a search to show: results to come back
-            // to, or one already on its way from Siri, Shortcuts or a link, which the keyboard
-            // and its suggestions would only cover.
-            if viewModel.results.isEmpty, !viewModel.isSearching, !viewModel.hasSearched {
-                isFieldFocused = true
+            .navigationDestination(for: Channel.self) { ChannelView(channelId: $0.id, initialChannel: $0) }
+            .navigationDestination(item: $viewModel.linkedChannel) { channel in
+                ChannelView(channelId: channel.id, initialChannel: channel.title.isEmpty ? nil : channel)
             }
-        }
+            .navigationDestination(item: $viewModel.linkedPlaylist) { PlaylistDetailView(playlist: $0) }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) { filtersMenu }
+            }
+            .alert("Couldn't Open Link", isPresented: Binding(
+                get: { viewModel.linkError != nil },
+                set: { if !$0 { viewModel.linkError = nil } }
+            )) {
+                Button("OK", role: .cancel) { viewModel.linkError = nil }
+            } message: {
+                Text(viewModel.linkError ?? "")
+            }
+            .onAppear {
+                // Ready to type on arrival — unless there is a search to show: results to come back
+                // to, or one already on its way from Siri, Shortcuts or a link, which the keyboard
+                // and its suggestions would only cover.
+                if viewModel.results.isEmpty, !viewModel.isSearching, !viewModel.hasSearched {
+                    isFieldFocused = true
+                }
+            }
     }
 
     /// Along the bottom when Search is its own button, under the title when it is a tab in the
@@ -120,6 +106,63 @@ struct SearchView: View {
             )
         }
     }
+}
+
+// MARK: - The screen
+
+/// What Search shows under its field: what the search is doing, the results it brought, or the
+/// searches you made before.
+private struct SearchScreen: View {
+    @ObservedObject var viewModel: SearchViewModel
+    let isFieldFocused: FocusState<Bool>.Binding
+    private var player: PlayerManager { .shared }
+    @EnvironmentObject private var recents: RecentSearchStore
+
+    /// One shape of the screen at a time, so that moving from one to the next can be a
+    /// transition rather than one page gone and another there on the next frame.
+    private enum Phase: Equatable {
+        case searching, failed, noResults, recents, results
+    }
+
+    private var phase: Phase {
+        if viewModel.isSearching && viewModel.results.isEmpty { return .searching }
+        if viewModel.errorMessage != nil && viewModel.results.isEmpty { return .failed }
+        if viewModel.results.isEmpty { return viewModel.hasSearched ? .noResults : .recents }
+        return .results
+    }
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(.easeOut(duration: 0.2), value: phase)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch phase {
+        case .searching:
+            ProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .transition(.opacity)
+        case .failed:
+            ContentUnavailableView("Search Failed", systemImage: "exclamationmark.triangle",
+                                   description: Text(viewModel.errorMessage ?? ""))
+                .transition(.opacity)
+        case .noResults:
+            ContentUnavailableView(
+                "No Results",
+                systemImage: "magnifyingglass",
+                description: Text("Try a different search term.")
+            )
+            .transition(.opacity)
+        case .recents:
+            recentSearches
+                .transition(.opacity)
+        case .results:
+            results
+                .transition(.opacity)
+        }
+    }
 
     // MARK: Recents
 
@@ -154,8 +197,8 @@ struct SearchView: View {
                                 }
 
                                 Button {
-                                    viewModel.query = term
-                                    isFieldFocused = true
+                                    viewModel.putInField(term)
+                                    isFieldFocused.wrappedValue = true
                                 } label: {
                                     Image(systemName: "arrow.up.left")
                                         .font(.footnote)
@@ -275,28 +318,41 @@ private struct SearchField: ViewModifier {
     @ObservedObject var viewModel: SearchViewModel
     let placement: SearchFieldPlacement
     @EnvironmentObject private var recents: RecentSearchStore
+    /// What the field holds. Kept here rather than in the model so that a key typed draws this
+    /// and nothing else: announced by the model instead, each character drew the screen again,
+    /// results and all, laid the list out again under the reader's eyes, and handed the field a
+    /// text that had moved on without it.
+    @State private var text = ""
 
     func body(content: Content) -> some View {
         content
-            .searchable(text: $viewModel.query, isPresented: $viewModel.isPresented, placement: placement,
+            .searchable(text: $text, isPresented: $viewModel.isPresented, placement: placement,
                         prompt: "Search or paste a YouTube link")
             .searchSuggestions { suggestions }
-            .onSubmit(of: .search) { viewModel.submitOrOpen() }
-            .onChange(of: viewModel.query) { _, query in viewModel.queryChanged(query) }
+            .onSubmit(of: .search) { viewModel.submitOrOpen(text) }
+            // Put there by the model rather than typed: a recent search to edit, one asked for by
+            // Siri or a link, or an emptied field.
+            .onChange(of: viewModel.fieldText) { _, put in text = put.text }
+            // Typed by the reader. The model hears it to suggest from and to have the text its
+            // Search key runs, and announces nothing of its own until what it suggests changes.
+            .onChange(of: text) { _, typed in viewModel.typed(typed) }
+            // A field drawn anew — the search tab switched, the demo begun — starts from the text
+            // the model kept, which is what was typed or last put there.
+            .onAppear { if text != viewModel.query { text = viewModel.query } }
     }
 
     /// What the field offers while you type: the link you pasted, ready to open, or the recent
     /// searches that match followed by YouTube's own suggestions.
     @ViewBuilder
     private var suggestions: some View {
-        if viewModel.link != nil {
+        if viewModel.link(for: text) != nil {
             Button {
-                viewModel.submitOrOpen()
+                viewModel.submitOrOpen(text)
             } label: {
                 Label("Open Link", systemImage: "arrow.up.forward.app")
             }
         } else {
-            ForEach(viewModel.suggestions(recents: recents.terms)) { suggestion in
+            ForEach(viewModel.suggestions(for: text, recents: recents.terms)) { suggestion in
                 Button {
                     viewModel.search(term: suggestion.text)
                 } label: {

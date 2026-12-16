@@ -2,18 +2,37 @@ import Foundation
 
 @MainActor
 final class SearchViewModel: ObservableObject {
-    /// The text in the field.
+    /// The text to put in the field, when the screen — a recent search tapped, Siri, a link — is
+    /// the one choosing it, and an empty one to clear it.
     ///
-    /// This and `isPresented` are announced only when they change. The search field writes both
-    /// back whenever it is drawn, changed or not, and `@Published` announces every write: in the
-    /// search tab, that drew the search screen again, which handed the tab bar its tabs again,
-    /// which drew the field again — a loop that never stopped, kept the processor busy and made
-    /// the tab bar and the docked player flicker.
-    var query: String = "" {
-        willSet { if newValue != query { objectWillChange.send() } }
+    /// What is *typed* is the field's own, and never travels through here: announced on every
+    /// key, the text drew the whole search screen again, results and all, which laid the list out
+    /// under the finger on every character. See `SearchField`.
+    @Published private(set) var fieldText = FieldText(text: "")
+
+    /// A text for the field, and a serial: putting the same text in twice — tapping the recent
+    /// search already in the field, clearing a field already empty — is still something the field
+    /// has to hear.
+    struct FieldText: Equatable {
+        var text: String
+        var serial: Int
     }
+
+    /// What is in the field, as far as the model knows. Written silently with every key — never
+    /// announced, or it would draw the screen again — only so that the field finds its text where
+    /// it left it when the screen hands it a new one: a tab switched, a demo begun or ended.
+    private(set) var query: String = ""
+
+    /// Puts a text in the field: a recent search to edit, and `""` to empty it.
+    func putInField(_ text: String) {
+        query = text
+        fieldSerial &+= 1
+        fieldText = FieldText(text: text, serial: fieldSerial)
+    }
+
     /// Whether the search field is up. Leaving the search tab by a link — a channel opening in
-    /// Home, say — puts it away, or it would stay open over the screen arrived at.
+    /// Home, say — puts it away, or it would stay open over the screen arrived at. Announced only
+    /// when it changes: the field writes it back whenever it is drawn, changed or not.
     var isPresented = false {
         willSet { if newValue != isPresented { objectWillChange.send() } }
     }
@@ -53,6 +72,8 @@ final class SearchViewModel: ObservableObject {
     private var suggestionTask: Task<Void, Never>?
     /// The text the results on screen are for, which is what a further page continues.
     private var lastQuery: String?
+    /// Counts the texts put in the field, so the field hears each one — see `FieldText`.
+    private var fieldSerial = 0
     private var nextPageToken: String?
 
     init(service: YouTubeAPIService = .shared, recents: RecentSearchStore? = nil) {
@@ -79,53 +100,59 @@ final class SearchViewModel: ObservableObject {
     var canLoadMore: Bool { nextPageToken != nil }
 
     /// The query as a YouTube link, if it is one — which Search opens rather than searches for.
-    var link: YouTubeLink? { YouTubeLink(string: query) }
+    func link(for text: String) -> YouTubeLink? { YouTubeLink(string: text) }
 
     /// Searching is explicit — `search.list` costs 100 of the 10,000 daily quota units, so it
     /// runs when you submit, never while you type.
-    func submit() {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    func submit(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         run(trimmed)
     }
 
+    /// Puts a search in the field and runs it: a recent search tapped here, or one asked for by
+    /// Siri, Shortcuts or a link.
     func search(term: String) {
-        query = term
-        submit()
+        putInField(term)
+        submit(term)
     }
 
     /// What the field's Search key does: opens a pasted link, or searches for the text.
-    func submitOrOpen() {
-        if let link {
+    func submitOrOpen(_ text: String) {
+        if let link = link(for: text) {
             open(link)
         } else {
-            submit()
+            submit(text)
         }
     }
 
     /// Follows the field as it changes. Emptying it — its clear button, or Cancel — clears the
     /// results with it; anything else is new text to suggest completions for.
-    func queryChanged(_ text: String) {
+    ///
+    /// Nothing is announced while you type unless what the suggestions offer changes with it, so
+    /// the results behind the field are left where they are.
+    func typed(_ text: String) {
+        query = text
         if text.isEmpty {
             clear()
         } else if text.trimmingCharacters(in: .whitespacesAndNewlines) != submittedQuery {
-            submittedQuery = nil
+            setSubmittedQuery(nil)
             fetchSuggestions(for: text)
         }
     }
 
     /// The suggestions to offer under the field: the recent searches that match first, then
     /// YouTube's, without repeating one, and only as many as fit above a phone's keyboard.
-    func suggestions(recents terms: [String]) -> [SearchSuggestion] {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, link == nil, submittedQuery == nil else { return [] }
+    func suggestions(for text: String, recents terms: [String]) -> [SearchSuggestion] {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !typed.isEmpty, link(for: typed) == nil, submittedQuery == nil else { return [] }
         let recent = terms
-            .filter { $0.localizedStandardContains(text) && $0.caseInsensitiveCompare(text) != .orderedSame }
+            .filter { $0.localizedStandardContains(typed) && $0.caseInsensitiveCompare(typed) != .orderedSame }
             .prefix(3)
             .map { SearchSuggestion(text: $0, isRecent: true) }
         let remote = remoteSuggestions
             .filter { term in
-                term.caseInsensitiveCompare(text) != .orderedSame
+                term.caseInsensitiveCompare(typed) != .orderedSame
                     && !recent.contains { $0.text.caseInsensitiveCompare(term) == .orderedSame }
             }
             .map { SearchSuggestion(text: $0, isRecent: false) }
@@ -137,9 +164,9 @@ final class SearchViewModel: ObservableObject {
         searchTask = nil
         suggestionTask?.cancel()
         suggestionTask = nil
-        remoteSuggestions = []
-        submittedQuery = nil
-        query = ""
+        setRemoteSuggestions([])
+        setSubmittedQuery(nil)
+        putInField("")
         results = []
         hasSearched = false
         errorMessage = nil
@@ -150,6 +177,16 @@ final class SearchViewModel: ObservableObject {
         // to say it stopped — otherwise clearing mid-search leaves a spinner up for good.
         isSearching = false
         isLoadingMore = false
+    }
+
+    /// Announce only what actually changes: what the field suggests is drawn again on every one
+    /// of these, results and all.
+    private func setRemoteSuggestions(_ suggestions: [String]) {
+        if remoteSuggestions != suggestions { remoteSuggestions = suggestions }
+    }
+
+    private func setSubmittedQuery(_ text: String?) {
+        if submittedQuery != text { submittedQuery = text }
     }
 
     func loadMore() async {
@@ -201,12 +238,12 @@ final class SearchViewModel: ObservableObject {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let enabled = UserDefaults.standard.object(forKey: Self.remoteSuggestionsKey) as? Bool ?? true
         guard enabled, !trimmed.isEmpty, YouTubeLink(string: trimmed) == nil else {
-            remoteSuggestions = []
+            setRemoteSuggestions([])
             return
         }
         // The demo can only find what its catalogue holds, so it suggests from there.
         if DemoMode.isRunning {
-            remoteSuggestions = DemoCatalog.shared.suggestions(for: trimmed)
+            setRemoteSuggestions(DemoCatalog.shared.suggestions(for: trimmed))
             return
         }
         suggestionTask = Task {
@@ -214,14 +251,14 @@ final class SearchViewModel: ObservableObject {
             guard !Task.isCancelled else { return }
             let fetched = (try? await YouTubeSuggestions.fetch(for: trimmed)) ?? []
             guard !Task.isCancelled else { return }
-            remoteSuggestions = fetched
+            setRemoteSuggestions(fetched)
         }
     }
 
     private func run(_ text: String) {
-        submittedQuery = text
+        setSubmittedQuery(text)
         suggestionTask?.cancel()
-        remoteSuggestions = []
+        setRemoteSuggestions([])
         searchTask?.cancel()
         searchTask = Task { await performSearch(text) }
     }
