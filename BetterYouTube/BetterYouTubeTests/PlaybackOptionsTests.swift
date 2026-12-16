@@ -237,6 +237,22 @@ struct BackgroundPlaybackTests {
               channelTitle: "Channel", description: "", thumbnailURL: nil, publishedAt: nil)
     }
 
+    @Test("A sound that can't be resolved says so, rather than going quiet at the lock")
+    func unresolvableSoundIsReported() async throws {
+        UserDefaults.standard.removeObject(forKey: BackgroundPlaybackPreference.storageKey)
+        let player = PlayerManager(resolveAudio: { _ in
+            throw URLError(.timedOut)
+        }, downloadedMediaURL: { _ in nil })
+        defer { player.close() }
+
+        player.play(video())
+
+        // It happens while the video plays, with the screen still on: the app can only say it
+        // afterwards, and saying nothing is what made this look like a lock screen problem.
+        try await waitUntil { player.backgroundPlaybackIssue != nil }
+        #expect(player.source == .embed)
+    }
+
     private func waitUntil(_ condition: () -> Bool) async throws {
         for _ in 0..<100 {
             if condition() { return }

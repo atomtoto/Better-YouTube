@@ -175,6 +175,14 @@ struct PlayerDetailsView: View {
                 playbackIssueBanner(issue)
             }
 
+            // The sound going quiet in the background is the one thing about it the listener
+            // can't see for themselves: it happened with the screen off.
+            if let backgroundIssue = player.backgroundPlaybackIssue {
+                Label(backgroundIssue, systemImage: "speaker.slash.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             if player.isLocal {
                 Label("Playing from your downloads", systemImage: "arrow.down.circle.fill")
                     .font(.caption.weight(.medium))

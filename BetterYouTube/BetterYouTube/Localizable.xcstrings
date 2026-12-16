@@ -1607,6 +1607,22 @@
         }
       }
     },
+    "Background playback couldn't start: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture en arrière-plan n’a pas pu démarrer : %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La reproducción en segundo plano no pudo empezar: %@"
+          }
+        }
+      }
+    },
     "Background Playback keeps the sound going when you lock the iPhone or leave the app; turned off, the video pauses. With Picture in Picture, a playing video moves to a small window over your other apps when you go to the Home Screen." : {
       "localizations" : {
         "fr" : {
@@ -4660,6 +4676,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajustes de iOS"
+          }
+        }
+      }
+    },
+    "iOS wouldn't give the app the sound while it was in the background." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS n’a pas laissé l’app prendre le son en arrière-plan."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS no dejó que la app tomara el sonido en segundo plano."
           }
         }
       }

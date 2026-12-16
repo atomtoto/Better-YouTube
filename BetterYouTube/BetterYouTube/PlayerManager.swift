@@ -116,6 +116,11 @@ final class PlayerManager: ObservableObject {
     /// Set whenever playback fails to start, so the UI can say what happened instead of
     /// showing a silent black rectangle.
     @Published private(set) var issue: PlaybackIssue?
+    /// Why the sound couldn't go on with the app away, when it couldn't. Nothing in the
+    /// background is visible, so a video that simply goes quiet there leaves nothing to go on:
+    /// this is the one thing that can be said about it, and the one thing that tells a stream the
+    /// app couldn't resolve from a session iOS wouldn't hand over.
+    @Published private(set) var backgroundPlaybackIssue: String?
     /// Which of the two players is live. Watched by the container, which swaps the surface.
     @Published private(set) var source: PlaybackSource = .embed {
         didSet { if source != oldValue { updateControls() } }
@@ -475,6 +480,7 @@ final class PlayerManager: ObservableObject {
         playbackID = UUID().uuidString
         setBuffering(true)
         issue = nil
+        backgroundPlaybackIssue = nil
         scrollRun = 0
 
         wasExpandedBeforeFullScreen = true
@@ -564,6 +570,7 @@ final class PlayerManager: ObservableObject {
 
     private func startCarPlayStream(_ videoID: String) {
         issue = nil
+        backgroundPlaybackIssue = nil
         clearBackgroundAudio()
         if isShellLoaded { evaluate("stopVideo()") }
         local.stop()
@@ -655,17 +662,27 @@ final class PlayerManager: ObservableObject {
     private func resolveBackgroundAudio(for videoID: String) {
         backgroundAudioTask?.cancel()
         backgroundAudioTask = Task { [weak self] in
-            guard let resolveAudio = self?.resolveAudio,
-                  let url = try? await resolveAudio(videoID) else { return }
-            // Without its index the stream still plays, only slower to start.
-            let index = url.isFileURL ? nil : try? await StreamIndex.load(url)
-            guard !Task.isCancelled, let self,
-                  self.currentVideo?.id == videoID, !self.isLocal else { return }
-            self.backgroundAudioTask = nil
-            self.backgroundAudioURL = url
-            self.backgroundAudioIndex = index
-            if self.backgroundAudioRequested {
-                self.switchToBackgroundAudio(url, videoID: videoID)
+            guard let resolveAudio = self?.resolveAudio else { return }
+            do {
+                let url = try await resolveAudio(videoID)
+                // Without its index the stream still plays, only slower to start.
+                let index = url.isFileURL ? nil : try? await StreamIndex.load(url)
+                guard !Task.isCancelled, let self,
+                      self.currentVideo?.id == videoID, !self.isLocal else { return }
+                self.backgroundPlaybackIssue = nil
+                self.backgroundAudioTask = nil
+                self.backgroundAudioURL = url
+                self.backgroundAudioIndex = index
+                if self.backgroundAudioRequested {
+                    self.switchToBackgroundAudio(url, videoID: videoID)
+                }
+            } catch {
+                // Without it nothing can carry the sound once the app is away, and nothing on
+                // screen would say so: the video simply goes quiet at the lock.
+                guard !Task.isCancelled else { return }
+                self?.backgroundPlaybackIssue = String(
+                    localized: "Background playback couldn't start: \(error.localizedDescription)"
+                )
             }
         }
     }
@@ -709,11 +726,15 @@ final class PlayerManager: ObservableObject {
     /// session while it lasts, and from the background iOS won't let the app take the sound back
     /// for itself — the session refuses to go active, "it would interrupt another app", or goes
     /// active and the player still isn't allowed to play — even once WebKit has stopped. It does
-    /// let a session that mixes with other sound start, so the sound starts that way, and the
-    /// session takes it for itself once it plays — see `wireLocalPlayback`.
+    /// let a session that mixes with other sound start, so the app's own is asked for first —
+    /// the one claimed on the way out is often still there — and mixing is only what it falls
+    /// back to. A session that has to mix takes the sound for itself once it plays: see
+    /// `wireLocalPlayback`.
     private func playBackgroundAudio() {
         guard isBackgroundAudio, isLocal, audioShouldPlay else { return }
-        NowPlaying.shared.begin(mixing: true)
+        if !NowPlaying.shared.begin(), !NowPlaying.shared.begin(mixing: true) {
+            backgroundPlaybackIssue = String(localized: "iOS wouldn't give the app the sound while it was in the background.")
+        }
         local.play()
     }
 
@@ -1051,6 +1072,7 @@ final class PlayerManager: ObservableObject {
         watchdog?.cancel()
         clearBackgroundAudio()
         isBackgroundAudio = false
+        backgroundPlaybackIssue = nil
         embedStartsPlaying = true
         exitSystemFullScreen()
         NowPlaying.shared.end()
@@ -1188,6 +1210,22 @@ final class PlayerManager: ObservableObject {
     private func appWillResignActive() {
         savePlaybackPosition()
         wasPlayingOnLeaving = isPlaying
+        // The session is claimed here, while the app is still the one iOS is listening to. Left
+        // to `appDidEnterBackground`, the claim was made from the background — and there iOS
+        // refuses the app its own session once WebKit has had the sound, so the sound the file
+        // player was to carry never started, and the lock screen went quiet over it.
+        if isPlaying, currentVideo != nil, BackgroundPlaybackPreference.isEnabled,
+           !usesNativeCarPlayPlayback, !NowPlaying.shared.begin() {
+            backgroundPlaybackIssue = String(localized: "iOS wouldn't give the app the sound while it was in the background.")
+        }
+        // And the stream it is to carry is loaded here too, while the app still has the phone's
+        // network and time to itself. Loaded for the first time in the background, it spent the
+        // few seconds granted there fetching, and the sound arrived — if at all — after iOS had
+        // stopped the app.
+        if isPlaying, let url = backgroundAudioURL, !isLocal, !isBackgroundAudio {
+            local.load(url: url, index: backgroundAudioIndex)
+            local.setRate(preferredRate)
+        }
         guard currentVideo != nil, isPlaying, !isLocal, !usesNativeCarPlayPlayback,
               AutoPictureInPicturePreference.isEnabled, !isEmbedInPictureInPicture else { return }
         startedPictureInPictureOnLeaving = true
