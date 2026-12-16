@@ -64,7 +64,7 @@ final class SearchViewModel: ObservableObject {
 
     /// Whether the field asks YouTube for suggestions as you type. On by default; Settings →
     /// Library turns it off.
-    static let remoteSuggestionsKey = "search_youtube_suggestions"
+    static let remoteSuggestionsKey = Preferences.Key.searchYouTubeSuggestions.rawValue
 
     private let service: YouTubeAPIService
     private let recents: RecentSearchStore

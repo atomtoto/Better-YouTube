@@ -1,12 +1,5 @@
 import Foundation
 
-/// Puts the app back to how it was before anything was typed into it.
-///
-/// Gathered in one place on purpose. The app's state is spread across five kinds of storage — a
-/// couple of JSON files in Documents, the Downloads folder beside them, a handful of `UserDefaults`
-/// keys, the keychain, and the web session's own cookie store — and a reset that clears four of
-/// the five is worse than none at all, because what survives is invisible. Anything new that
-/// persists belongs on this list.
 /// Says that an erase happened, and nothing else.
 ///
 /// Screens don't only hold what is on disk — Settings holds a draft per text field and a result
@@ -28,10 +21,18 @@ final class AppResetSignal: ObservableObject {
     private init() {}
 }
 
+/// Puts the app back to how it was before anything was typed into it.
+///
+/// Gathered in one place on purpose. The app's state is spread across five kinds of storage — a
+/// couple of JSON files in Documents, the Downloads folder beside them, the preferences, the
+/// keychain, and the web session's own cookie store — and a reset that clears four of the five is
+/// worse than none at all, because what survives is invisible. Anything new that persists belongs
+/// on this list; a setting belongs in `Preferences` as well, which is where the erase below reads
+/// them from rather than spelling each one out here.
 @MainActor
 enum AppReset {
-    /// Everything: both sign-ins, the API key, the on-device library, the Downloads folder,
-    /// notifications, the quota tally and the search history.
+    /// Everything: both sign-ins, the API key, the preferences, the on-device library, the
+    /// Downloads folder, notifications, the quota tally and the search history.
     static func eraseEverything() async {
         // The demo first, so what is erased below is the real library rather than the demo's.
         await DemoMode.shared.exit()
@@ -40,24 +41,7 @@ enum AppReset {
         // history entry to belong to.
         PlayerManager.shared.close()
         PlaybackPositionStore.shared.eraseLocalCopy()
-        UserDefaults.standard.removeObject(forKey: MiniPlayerStyle.storageKey)
-        UserDefaults.standard.removeObject(forKey: FloatingMiniPlayerSize.storageKey)
-        UserDefaults.standard.removeObject(forKey: PlaylistsSortOrder.storageKey)
-        UserDefaults.standard.removeObject(forKey: PlaylistVideosSortOrder.storageKey)
-        UserDefaults.standard.removeObject(forKey: PlayerManager.autoplayKey)
-        UserDefaults.standard.removeObject(forKey: HoldToSpeedUpPreference.storageKey)
-        UserDefaults.standard.removeObject(forKey: SkipIntervalPreference.backKey)
-        UserDefaults.standard.removeObject(forKey: SkipIntervalPreference.forwardKey)
-        UserDefaults.standard.removeObject(forKey: PlayerControlsPreference.storageKey)
-        UserDefaults.standard.removeObject(forKey: FullScreenPlayerPreference.storageKey)
-        UserDefaults.standard.removeObject(forKey: FullScreenControlsPlacement.storageKey)
-        UserDefaults.standard.removeObject(forKey: BackgroundPlaybackPreference.storageKey)
-        UserDefaults.standard.removeObject(forKey: AutoPictureInPicturePreference.storageKey)
-        UserDefaults.standard.removeObject(forKey: SettingsTabPreference.storageKey)
-        UserDefaults.standard.removeObject(forKey: SearchTabPreference.storageKey)
-        UserDefaults.standard.removeObject(forKey: LaunchSectionPreference.storageKey)
-        UserDefaults.standard.removeObject(forKey: OnboardingProgress.startedKey)
-        UserDefaults.standard.removeObject(forKey: OnboardingProgress.completedKey)
+        erasePreferences()
 
         // The two sign-ins. The web session's cookies live in a data store of their own, which
         // is why this one is async.
@@ -90,5 +74,20 @@ enum AppReset {
 
         // Last, so nothing is rebuilt from a store that hasn't been cleared yet.
         AppResetSignal.shared.generation += 1
+    }
+
+    /// Every setting the app keeps in `UserDefaults`, erased as one list.
+    ///
+    /// The list is `Preferences`, not this file, so that adding a setting cannot be a thing somebody
+    /// has to remember here as well: a key declared there is erased by this loop, and one that is
+    /// missing from it is a setting that would survive *Reset App* with nothing saying so.
+    ///
+    /// The credentials are not in it — the API key and the OAuth client ID are cleared through the
+    /// stores that hold them, above, so that what the running app shows agrees with the defaults.
+    /// The `store` is a parameter so a test can erase a scratch suite instead of the real one.
+    static func erasePreferences(in store: UserDefaults = .standard) {
+        for key in Preferences.allKeys {
+            store.removeObject(forKey: key)
+        }
     }
 }

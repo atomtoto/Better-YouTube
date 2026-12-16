@@ -508,8 +508,8 @@ final class TabBarMinimizationWatcher {
 #endif
 
 enum OnboardingProgress {
-    static let startedKey = "onboarding_started"
-    static let completedKey = "onboarding_completed"
+    static let startedKey = Preferences.Key.onboardingStarted.rawValue
+    static let completedKey = Preferences.Key.onboardingCompleted.rawValue
 }
 
 #Preview {

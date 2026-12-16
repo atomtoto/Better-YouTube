@@ -58,6 +58,7 @@
 		7A740261748970FEF044EFF9 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A988341166DB56C3D423057 /* RootTabView.swift */; };
 		7AAD4AA89BAED0BD4237EBEF /* PlayerContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2594FCB99B0F3BE3777EAF6 /* PlayerContainerView.swift */; };
 		7B0C934FE18A2D6053BF71AC /* AppReset.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9A257E3016BC4F82A3E85D1 /* AppReset.swift */; };
+		AB0000000000000000000002 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000001 /* Preferences.swift */; };
 		7BC9E73A19564169979027B5 /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A80F1573E5429EA9B2F0ED /* WatchBridge.swift */; };
 		7E2B9D4F1C8A4063B5E2D8F0 /* LaunchSectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C3E7D9B2F4081C6D3E7A1 /* LaunchSectionTests.swift */; };
 		883E82C72D4B8774B0085056 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 205910A80EFBDFAD9310F5CD /* LibraryView.swift */; };
@@ -110,6 +111,7 @@
 		BEEFB2000000000000000000 /* DurationFormatterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEEFF2000000000000000000 /* DurationFormatterTests.swift */; };
 		BEEFB3000000000000000000 /* TakeoutPlaylistCSVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEEFF3000000000000000000 /* TakeoutPlaylistCSVTests.swift */; };
 		BEEFB4000000000000000000 /* KeychainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEEFF4000000000000000000 /* KeychainTests.swift */; };
+		AB0000000000000000000004 /* PreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000003 /* PreferencesTests.swift */; };
 		BEEFC0000000000000000000 /* SkipRunTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEEFC1000000000000000000 /* SkipRunTests.swift */; };
 		BF293A73538AC97CEEE99DE0 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 9EF6CB3D2B1B2CD53781AB01 /* Localizable.xcstrings */; };
 		BF90A7E4C3175D350C572ED8 /* DownloadService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D29E2556D0A833F15A04D6B0 /* DownloadService.swift */; };
@@ -310,6 +312,7 @@
 		BEEFF2000000000000000000 /* DurationFormatterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DurationFormatterTests.swift; sourceTree = "<group>"; };
 		BEEFF3000000000000000000 /* TakeoutPlaylistCSVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakeoutPlaylistCSVTests.swift; sourceTree = "<group>"; };
 		BEEFF4000000000000000000 /* KeychainTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainTests.swift; sourceTree = "<group>"; };
+		AB0000000000000000000003 /* PreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesTests.swift; sourceTree = "<group>"; };
 		BEEFC1000000000000000000 /* SkipRunTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkipRunTests.swift; sourceTree = "<group>"; };
 		BEEFPRODUCT0000000000000 /* BetterYouTubeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BetterYouTubeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C16779FBE2AE136DA45BAE89 /* macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = macOS.entitlements; sourceTree = "<group>"; };
@@ -341,6 +344,7 @@
 		D83ACB7A4C8649A0B6C9D4C3 /* BetterYouTube-iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "BetterYouTube-iOS.entitlements"; sourceTree = "<group>"; };
 		D9090FED0372DC1B642CEC83 /* DownloadStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadStore.swift; sourceTree = "<group>"; };
 		D9A257E3016BC4F82A3E85D1 /* AppReset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReset.swift; sourceTree = "<group>"; };
+		AB0000000000000000000001 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
 		D9D475EEF80BD3FFE6C80DA0 /* YouTubeLinkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeLinkTests.swift; sourceTree = "<group>"; };
 		DA483609C61C308A58C97B35 /* Handoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Handoff.swift; sourceTree = "<group>"; };
 		DADB1234567890ABCDEF0012 /* WatchAccountLibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchAccountLibraryStore.swift; sourceTree = "<group>"; };
@@ -560,6 +564,7 @@
 				BEEFF2000000000000000000 /* DurationFormatterTests.swift */,
 				BEEFF3000000000000000000 /* TakeoutPlaylistCSVTests.swift */,
 				BEEFF4000000000000000000 /* KeychainTests.swift */,
+				AB0000000000000000000003 /* PreferencesTests.swift */,
 				BEEFC1000000000000000000 /* SkipRunTests.swift */,
 			);
 			path = BetterYouTubeTests;
@@ -601,6 +606,7 @@
 				8F1D34C6B27E509AC4D6713F /* YouTubeWebSession.swift */,
 				C41F60B8D2A93E571806C4BD /* NowPlaying.swift */,
 				D9A257E3016BC4F82A3E85D1 /* AppReset.swift */,
+				AB0000000000000000000001 /* Preferences.swift */,
 				5016CD8EFDC2305017EC7822 /* YouTubeAPIService.swift */,
 				F3BA485BDDB7D18FEDC8D887 /* Info.plist */,
 				D3C4E5F60718293A4B5C6D7E /* Info-macOS.plist */,
@@ -874,6 +880,7 @@
 				BEEFB2000000000000000000 /* DurationFormatterTests.swift in Sources */,
 				BEEFB3000000000000000000 /* TakeoutPlaylistCSVTests.swift in Sources */,
 				BEEFB4000000000000000000 /* KeychainTests.swift in Sources */,
+				AB0000000000000000000004 /* PreferencesTests.swift in Sources */,
 				BEEFC0000000000000000000 /* SkipRunTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -907,6 +914,7 @@
 				2C9E5A71D48B3F0617AE22B4 /* YouTubeWebSession.swift in Sources */,
 				3E7B12A4C56D8F09B1470D2E /* NowPlaying.swift in Sources */,
 				7B0C934FE18A2D6053BF71AC /* AppReset.swift in Sources */,
+				AB0000000000000000000002 /* Preferences.swift in Sources */,
 				5D2A61B0E39C4A7182FB5C60 /* YouTubeWebFeed.swift in Sources */,
 				1A7C4F02B93D5E610A4C77D1 /* QuotaTracker.swift in Sources */,
 				A8919DA2647E9FC9978D1AF7 /* Utilities.swift in Sources */,

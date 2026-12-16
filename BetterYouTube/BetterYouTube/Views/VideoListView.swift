@@ -7,7 +7,7 @@ enum PlaylistsSortOrder: String, CaseIterable, Identifiable {
     case title
     case videos
 
-    static let storageKey = "playlists_sort_order"
+    static let storageKey = Preferences.Key.playlistsSortOrder.rawValue
 
     var id: String { rawValue }
 
@@ -58,7 +58,7 @@ enum PlaylistVideosSortOrder: String, CaseIterable, Identifiable {
     case mostViewed
     case title
 
-    static let storageKey = "playlist_videos_sort_order"
+    static let storageKey = Preferences.Key.playlistVideosSortOrder.rawValue
 
     var id: String { rawValue }
 

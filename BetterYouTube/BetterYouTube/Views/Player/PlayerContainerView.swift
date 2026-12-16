@@ -5,7 +5,7 @@ enum MiniPlayerStyle: String, CaseIterable, Identifiable {
     case floatingVideo
     case playbackBar
 
-    static let storageKey = "mini_player_style"
+    static let storageKey = Preferences.Key.miniPlayerStyle.rawValue
 
     static var platformDefault: MiniPlayerStyle {
         #if os(macOS)
@@ -28,7 +28,7 @@ enum MiniPlayerStyle: String, CaseIterable, Identifiable {
 enum FloatingMiniPlayerSize: String, CaseIterable, Identifiable {
     case compact, standard, large
 
-    static let storageKey = "floating_mini_player_size"
+    static let storageKey = Preferences.Key.floatingMiniPlayerSize.rawValue
     static let defaultSize: FloatingMiniPlayerSize = .compact
     var id: String { rawValue }
 

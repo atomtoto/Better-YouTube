@@ -939,7 +939,7 @@ final class PlayerManager: ObservableObject {
     }
 
     /// Settings → Playback → Autoplay. On unless turned off, which is how it always behaved.
-    static let autoplayKey = "autoplay_next_video"
+    static let autoplayKey = Preferences.Key.autoplayNextVideo.rawValue
 
     static var autoplaysNext: Bool {
         UserDefaults.standard.object(forKey: autoplayKey) as? Bool ?? true

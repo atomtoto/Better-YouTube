@@ -188,7 +188,7 @@ enum PlayerControlsPreference: String, CaseIterable, Identifiable {
     /// file. A Mac's only.
     case system
 
-    static let storageKey = "player_controls"
+    static let storageKey = Preferences.Key.playerControls.rawValue
 
     /// The choices this platform has.
     static var available: [PlayerControlsPreference] {
@@ -243,7 +243,7 @@ enum FullScreenPlayerPreference: String, CaseIterable, Identifiable {
     /// iOS's player, with the system's controls.
     case system
 
-    static let storageKey = "full_screen_player"
+    static let storageKey = Preferences.Key.fullScreenPlayer.rawValue
 
     static var stored: FullScreenPlayerPreference {
         UserDefaults.standard.string(forKey: storageKey).flatMap(Self.init(rawValue:)) ?? .app
@@ -279,7 +279,7 @@ enum FullScreenControlsPlacement: String, CaseIterable, Identifiable {
     /// Closer still, beside the camera, which sits halfway up the side, away from them.
     case nearEdges
 
-    static let storageKey = "full_screen_controls_placement"
+    static let storageKey = Preferences.Key.fullScreenControlsPlacement.rawValue
 
     var id: String { rawValue }
 
@@ -295,7 +295,7 @@ enum FullScreenControlsPlacement: String, CaseIterable, Identifiable {
 /// on a Mac, holding the mouse down on it — plays it at double speed until let go, as YouTube
 /// does. On unless turned off.
 enum HoldToSpeedUpPreference {
-    static let storageKey = "hold_to_speed_up"
+    static let storageKey = Preferences.Key.holdToSpeedUp.rawValue
     static let rate: Double = 2
 
     static var isEnabled: Bool {
@@ -306,7 +306,7 @@ enum HoldToSpeedUpPreference {
 /// Settings → Playback → Background Playback: the sound goes on when the app is left or the
 /// iPhone locked. On unless turned off.
 enum BackgroundPlaybackPreference {
-    static let storageKey = "background_playback"
+    static let storageKey = Preferences.Key.backgroundPlayback.rawValue
 
     static var isEnabled: Bool {
         UserDefaults.standard.object(forKey: storageKey) as? Bool ?? true
@@ -316,7 +316,7 @@ enum BackgroundPlaybackPreference {
 /// Settings → Playback → Picture in Picture: a playing video moves to its Picture in Picture
 /// window when the app is left for the Home Screen. Off unless turned on.
 enum AutoPictureInPicturePreference {
-    static let storageKey = "auto_picture_in_picture"
+    static let storageKey = Preferences.Key.autoPictureInPicture.rawValue
 
     static var isEnabled: Bool {
         UserDefaults.standard.bool(forKey: storageKey)
@@ -326,8 +326,8 @@ enum AutoPictureInPicturePreference {
 /// Settings → Playback → Skip Back and Skip Forward: how far the player's skip buttons, a double
 /// tap on the video and the lock screen's skip buttons jump. Ten seconds unless changed.
 enum SkipIntervalPreference {
-    static let backKey = "skip_back_seconds"
-    static let forwardKey = "skip_forward_seconds"
+    static let backKey = Preferences.Key.skipBackSeconds.rawValue
+    static let forwardKey = Preferences.Key.skipForwardSeconds.rawValue
     /// The lengths SF Symbols draw a skip button for.
     static let choices = [5, 10, 15, 30, 45, 60]
     static let defaultSeconds = 10
@@ -347,5 +347,5 @@ enum SkipIntervalPreference {
 
 /// An iPad-only arrangement of the app's own controls; touch gestures stay unchanged.
 enum IPadPlayerControlsPreference {
-    static let storageKey = "ipad_mac_player_controls"
+    static let storageKey = Preferences.Key.iPadPlayerControls.rawValue
 }

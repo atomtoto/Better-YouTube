@@ -55,8 +55,13 @@ final class NotificationStore: ObservableObject {
     @Published private(set) var isImportingYouTube = false
     @Published private(set) var lastYouTubeImport: YouTubeImport?
     @Published private(set) var lastYouTubeImportDate: Date?
-    @Published var automaticallyImportYouTube = UserDefaults.standard.object(forKey: "auto_import_youtube_notifications") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(automaticallyImportYouTube, forKey: "auto_import_youtube_notifications") }
+    @Published var automaticallyImportYouTube = UserDefaults.standard.object(forKey: Preferences.Key.autoImportYouTubeNotifications.rawValue) as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(
+                automaticallyImportYouTube,
+                forKey: Preferences.Key.autoImportYouTubeNotifications.rawValue
+            )
+        }
     }
     private var lastYouTubeAttempt: Date?
 

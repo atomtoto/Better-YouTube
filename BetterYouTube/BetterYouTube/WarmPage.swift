@@ -3,7 +3,7 @@ import SwiftUI
 /// Whether the app's pages take a warm background in light mode. A preference shared by
 /// every screen and window; the raw value is stored and must not change.
 enum WarmBackgroundSetting {
-    static let storageKey = "warm_background"
+    static let storageKey = Preferences.Key.warmBackground.rawValue
 }
 
 /// The warm page of the app: cream behind lighter rows (`Color.warmBackground` behind
