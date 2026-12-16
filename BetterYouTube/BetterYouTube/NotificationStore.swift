@@ -67,10 +67,14 @@ final class NotificationStore: ObservableObject {
 
     func importYouTubeIfDue() async {
         guard automaticallyImportYouTube, !isImportingYouTube else { return }
-        await YouTubeWebSession.shared.refresh()
-        guard YouTubeWebSession.shared.isSignedIn else { return }
+        // The clock first, because it is free and the session check is not: `refresh` reads every
+        // cookie out of WebKit, and this is called once a minute while the app is on screen for an
+        // import that happens every fifteen. Asking it whether the time has come before paying
+        // for the answer is the whole of the ordering.
         let interval: TimeInterval = lastYouTubeImport?.failure == nil ? 15 * 60 : 60
         guard lastYouTubeAttempt.map({ Date().timeIntervalSince($0) >= interval }) ?? true else { return }
+        await YouTubeWebSession.shared.refresh()
+        guard YouTubeWebSession.shared.isSignedIn else { return }
         _ = await importFromYouTube(enableNotifications: false)
     }
 
