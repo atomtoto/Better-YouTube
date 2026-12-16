@@ -82,6 +82,14 @@ final class PlayerManager: ObservableObject {
 
     @Published private(set) var currentVideo: Video?
     @Published private(set) var upNext: [Video] = []
+    /// The videos played before the one playing now, the most recent last — what the lock screen's
+    /// and the headphones' previous-track button goes back to. Everything else about playback is
+    /// published; this is not, because nothing on screen shows it and the queue beside it is what
+    /// the player reads, several times a second.
+    private(set) var playedBefore: [Video] = []
+    /// How far back that goes: a listening session can be long, and a phone doesn't need to
+    /// remember all of it.
+    private static let playedBeforeLimit = 50
     @Published var isExpanded = false
     @Published private(set) var isPlaying = false
     @Published private(set) var isBuffering = false
@@ -376,9 +384,13 @@ final class PlayerManager: ObservableObject {
             if let start = self.handoffStartPosition, elapsed > start + 0.3,
                self.local.player.timeControlStatus == .playing {
                 // Playing now, the app may take the sound for itself again — which is what puts
-                // it back in charge of the lock screen and headphones.
-                if NowPlaying.shared.isMixing { NowPlaying.shared.begin() }
-                self.endHandoffTask()
+                // it back in charge of the lock screen and headphones. iOS can refuse that once,
+                // a moment after WebKit had the sound, so the handoff stays open and the next
+                // report asks again: closed on the refusal, the session stayed mixing for good,
+                // and the lock screen and the headphones answered no one.
+                if !NowPlaying.shared.isMixing || NowPlaying.shared.begin() {
+                    self.endHandoffTask()
+                }
             }
             #endif
         }
@@ -423,8 +435,13 @@ final class PlayerManager: ObservableObject {
     ///
     /// `startTime` is a moment asked for explicitly — a shared link's `t=`, a timestamp tapped
     /// in a description — and wins over the position saved for the video.
+    ///
+    /// `recordsHistory` puts the video playing now behind the new one — what previous-track goes
+    /// back to. Only a step forward does that: a step back is already a move through that
+    /// history, and recording it would make the button bounce between two videos.
     func play(_ video: Video, upNext queue: [Video] = [], audioOnly: Bool = false,
-              carPlayVideo: Bool = false, startTime: TimeInterval? = nil) {
+              carPlayVideo: Bool = false, startTime: TimeInterval? = nil,
+              recordsHistory: Bool = true) {
         finishReturnToEmbed()
         savePlaybackPosition()
         audioStreamTask?.cancel()
@@ -434,6 +451,12 @@ final class PlayerManager: ObservableObject {
         isAudioOnly = audioOnly || (isCarPlayConnected && !isCarPlayVideoPlayback)
         audioShouldPlay = true
         LibraryStore.shared.recordWatch(video)
+        if recordsHistory, let playing = currentVideo, playing.id != video.id {
+            playedBefore.append(playing)
+            if playedBefore.count > Self.playedBeforeLimit {
+                playedBefore.removeFirst(playedBefore.count - Self.playedBeforeLimit)
+            }
+        }
 
         upNext = queue.filter { $0.id != video.id }
         progress.reset()
@@ -746,7 +769,8 @@ final class PlayerManager: ObservableObject {
             duration: progress.duration,
             rate: options.isSpeedingUp ? HoldToSpeedUpPreference.rate : options.rate,
             audioOnly: isAudioOnly,
-            hasNext: !upNext.isEmpty
+            hasNext: !upNext.isEmpty,
+            hasPrevious: hasPrevious
         )
     }
 
@@ -954,6 +978,24 @@ final class PlayerManager: ObservableObject {
              carPlayVideo: carPlayPrefersVideo)
     }
 
+    /// Whether a video played before this one, which is what puts the lock screen's previous
+    /// button there at all.
+    var hasPrevious: Bool { !playedBefore.isEmpty }
+
+    /// Back to the video played before this one — the lock screen's and the headphones' previous
+    /// button, which had nothing behind it: the queue only ever went forwards.
+    ///
+    /// What is playing now joins the queue, so next comes straight back to it, and the queue it
+    /// was in front of follows. The video gone back to is not put on the history again: it came
+    /// from there.
+    func playPrevious() {
+        guard let previous = playedBefore.popLast() else { return }
+        var queue = upNext
+        if let playing = currentVideo, playing.id != previous.id { queue.insert(playing, at: 0) }
+        play(previous, upNext: queue, audioOnly: isAudioOnly && !carPlayPrefersVideo,
+             carPlayVideo: carPlayPrefersVideo, recordsHistory: false)
+    }
+
     // MARK: - Sleep timer
 
     /// When playback stops by itself, for listening in bed: after a set time, or once the video
@@ -1025,6 +1067,7 @@ final class PlayerManager: ObservableObject {
             isFullScreen = false
         }
         upNext = []
+        playedBefore = []
         isPlaying = false
         progress.reset()
         scrollRun = 0
@@ -1046,6 +1089,16 @@ final class PlayerManager: ObservableObject {
         isInBackground && BackgroundPlaybackPreference.isEnabled
         #else
         false
+        #endif
+    }
+
+    /// Whether the app is in front of its listener, rather than away behind the lock screen or
+    /// another app.
+    private var isOnScreen: Bool {
+        #if os(iOS)
+        !isInBackground
+        #else
+        true
         #endif
     }
 
@@ -1832,7 +1885,11 @@ final class PlayerManager: ObservableObject {
         guard isPlaying != playing else { return }
         // YouTube's page in the feed gives up its sound: a video playing there — a preview, or
         // one started on the page before this one — cannot be seen under the player, only heard.
-        if playing { YouTubePagePlayback.pause() }
+        // Only while the app is on screen, though. Reached into from the background, the page
+        // woke WebKit, and the sound WebKit took back there interrupted the file player carrying
+        // it — which is what the lock screen went quiet over. Away, the page is already silent:
+        // its media stays suspended from the moment the sound was handed over.
+        if playing, isOnScreen { YouTubePagePlayback.pause() }
         #if os(iOS)
         if !playing, !isLocal { embedPausedAt = .now }
         #endif

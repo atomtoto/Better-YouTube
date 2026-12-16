@@ -15,7 +15,8 @@ Watch app handles library, search and offline audio.
 - **Library** — subscriptions, playlists and likes from your Google account; favorites, Watch
   Later and history synced through iCloud
 - **Downloads** — real files in a `Downloads` folder, played offline anywhere they appear in the app
-- **Background playback** — keeps playing when the iPhone locks, with lock-screen controls
+- **Background playback** — keeps playing when the iPhone locks, with lock-screen controls,
+  the previous and next ones included
 - **YouTube links** — a Safari extension opens videos, channels and playlists in the app on iOS and Mac
 - **Mac updates** — the Mac app installs new versions by itself, from the releases published here
 - **Shortcuts, Siri, Spotlight and Handoff**

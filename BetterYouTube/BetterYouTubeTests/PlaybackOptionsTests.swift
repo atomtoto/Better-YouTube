@@ -248,3 +248,81 @@ struct BackgroundPlaybackTests {
 
 private final class BackgroundFixtureMarker: NSObject {}
 #endif
+
+/// The lock screen's transport: what is playing, and what the buttons either side of it reach.
+/// Next is the queue; previous is the videos played before, kept here rather than in it.
+@Suite(.serialized)
+@MainActor
+struct PlaybackHistoryTests {
+    @Test("Previous goes back to the video played before, and next comes back to the one it left")
+    func previousAndNext() {
+        let player = silentPlayer()
+        defer { player.close() }
+        let first = video("first"), second = video("second")
+
+        player.play(first)
+        #expect(!player.hasPrevious)
+        player.play(second)
+        #expect(player.hasPrevious)
+
+        player.playPrevious()
+        #expect(player.currentVideo?.id == first.id)
+        #expect(!player.hasPrevious)
+        // The one it left joins the queue in front of what was already there, so next is a
+        // step back to where it was.
+        #expect(player.upNext.map(\.id) == [second.id])
+
+        player.playNext()
+        #expect(player.currentVideo?.id == second.id)
+    }
+
+    @Test("Walking back twice doesn't bounce between the last two videos")
+    func previousTwice() {
+        let player = silentPlayer()
+        defer { player.close() }
+        let first = video("first"), second = video("second"), third = video("third")
+        player.play(first)
+        player.play(second)
+        player.play(third)
+
+        player.playPrevious()
+        #expect(player.currentVideo?.id == second.id)
+        #expect(player.hasPrevious)
+
+        player.playPrevious()
+        #expect(player.currentVideo?.id == first.id)
+        #expect(!player.hasPrevious)
+        // Nothing played before the first one, so the button has nothing left to do.
+        player.playPrevious()
+        #expect(player.currentVideo?.id == first.id)
+    }
+
+    @Test("Replaying a video, and closing the player, leave nothing behind")
+    func replayAndClose() {
+        let player = silentPlayer()
+        defer { player.close() }
+        let only = video("only"), next = video("next")
+        player.play(only)
+        player.play(only)
+        #expect(!player.hasPrevious)
+
+        player.play(next)
+        #expect(player.hasPrevious)
+        player.close()
+        #expect(!player.hasPrevious)
+        #expect(player.currentVideo == nil)
+    }
+
+    /// A player with nothing to play: these only look at what it is asked to play and the order
+    /// it remembers, never at sound.
+    private func silentPlayer() -> PlayerManager {
+        PlayerManager(resolveAudio: { _ in
+            throw CancellationError()
+        }, downloadedMediaURL: { _ in nil })
+    }
+
+    private func video(_ id: String) -> Video {
+        Video(id: "history-test-\(id)", title: id, channelId: "channel", channelTitle: "Channel",
+              description: "", thumbnailURL: nil, publishedAt: nil)
+    }
+}

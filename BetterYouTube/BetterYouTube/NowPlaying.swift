@@ -81,6 +81,7 @@ final class NowPlaying {
         commands.pauseCommand.isEnabled = false
         commands.togglePlayPauseCommand.isEnabled = false
         commands.nextTrackCommand.isEnabled = false
+        commands.previousTrackCommand.isEnabled = false
         artworkTask?.cancel()
         artworkVideoId = nil
         artwork = nil
@@ -100,12 +101,14 @@ final class NowPlaying {
     /// position *jumps* — never on the position ticking, which the system extrapolates from the
     /// playback rate on its own.
     func update(video: Video?, isPlaying: Bool, elapsed: Double, duration: Double,
-                rate: Double = 1, audioOnly: Bool = false, hasNext: Bool = false) {
+                rate: Double = 1, audioOnly: Bool = false, hasNext: Bool = false,
+                hasPrevious: Bool = false) {
         let commands = MPRemoteCommandCenter.shared()
         commands.playCommand.isEnabled = video != nil
         commands.pauseCommand.isEnabled = video != nil
         commands.togglePlayPauseCommand.isEnabled = video != nil
         commands.nextTrackCommand.isEnabled = hasNext
+        commands.previousTrackCommand.isEnabled = hasPrevious
         // Settings → Playback, the same lengths as the player's own skip buttons.
         commands.skipForwardCommand.preferredIntervals = [NSNumber(value: SkipIntervalPreference.forward)]
         commands.skipBackwardCommand.preferredIntervals = [NSNumber(value: SkipIntervalPreference.back)]
@@ -208,6 +211,14 @@ final class NowPlaying {
                 let player = PlayerManager.shared
                 guard !player.upNext.isEmpty else { return MPRemoteCommandHandlerStatus.noSuchContent }
                 player.playNext()
+                return MPRemoteCommandHandlerStatus.success
+            }
+        }
+        commands.previousTrackCommand.addTarget { _ in
+            MainActor.assumeIsolated {
+                let player = PlayerManager.shared
+                guard player.hasPrevious else { return MPRemoteCommandHandlerStatus.noSuchContent }
+                player.playPrevious()
                 return MPRemoteCommandHandlerStatus.success
             }
         }
