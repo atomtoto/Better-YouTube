@@ -401,27 +401,47 @@ final class ICloudSyncService: ObservableObject {
         statusMessage = String(localized: "iCloud account changed. Turn sync on to merge this device's library with the new account.")
     }
 
+    /// Whether this build may use CloudKit at all, read from the entitlements it was signed with.
+    ///
+    /// CloudKit checks those same entitlements, and traps rather than failing when the container
+    /// it is asked for isn't granted: a build it disagrees with stops at launch.
     private static func hasCloudKitEntitlement() -> Bool {
         // Unit tests/previews use an unsigned host and must never initialize CKContainer.
         if NSClassFromString("XCTestCase") != nil
             || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
             || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" { return false }
-        #if os(macOS)
-        guard let task = SecTaskCreateFromSelf(nil),
-              let services = SecTaskCopyValueForEntitlement(task, "com.apple.developer.icloud-services" as CFString, nil) as? [String]
-        else { return false }
-        return services.contains("CloudKit")
-        #elseif targetEnvironment(simulator)
+        #if targetEnvironment(simulator)
         // Xcode signs the entitlements straight into a simulator build; there is no profile to read.
         return true
         #else
-        // A build installed from Xcode carries its provisioning profile, which lists what it may
-        // use — and a free personal team can't provision iCloud. Creating a CloudKit container
-        // without it stops the app at launch, so sync stays off instead. App Store and TestFlight
-        // builds carry no profile, and are always provisioned.
-        guard let entitlements = provisionedEntitlements() else { return true }
-        return (entitlements["com.apple.developer.icloud-services"] as? [String])?.contains("CloudKit") ?? false
+        // The code signature is the copy CloudKit itself reads back, and every build has one — a
+        // TestFlight or App Store build included, which carries no provisioning profile at all.
+        // The profile is the second copy, and only a build installed from Xcode has it.
+        #if os(iOS)
+        let entitlements = signedEntitlements() ?? provisionedEntitlements()
+        #else
+        let entitlements = signedEntitlements()
         #endif
+        // Nothing readable: the build declares nothing, so it gets nothing. Read as entitled, a
+        // build signed without iCloud went as far as making a container, and CloudKit stopped it.
+        guard let entitlements else { return false }
+        let services = entitlements["com.apple.developer.icloud-services"] as? [String] ?? []
+        guard services.contains("CloudKit") else { return false }
+        // The container asked for has to be one the build was granted; CloudKit checks that too.
+        let containers = entitlements["com.apple.developer.icloud-container-identifiers"] as? [String] ?? []
+        return containers.contains(containerIdentifier)
+    }
+
+    /// The entitlements the app's code signature carries.
+    private static func signedEntitlements() -> [String: Any]? {
+        guard let task = SecTaskCreateFromSelf(nil) else { return nil }
+        var granted: [String: Any] = [:]
+        for key in ["com.apple.developer.icloud-services", "com.apple.developer.icloud-container-identifiers"] {
+            if let value = SecTaskCopyValueForEntitlement(task, key as CFString, nil) {
+                granted[key] = value
+            }
+        }
+        return granted.isEmpty ? nil : granted
     }
 
     #if os(iOS) && !targetEnvironment(simulator)

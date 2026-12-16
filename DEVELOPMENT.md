@@ -23,9 +23,11 @@ free to `Config/Detected.xcconfig`; `Config/Signing.xcconfig` then picks the ent
 (`*-PersonalTeam`, `*-iCloud`, or the full iOS file with CarPlay). The Watch app, the tests and the
 iCloud container (`iCloud.<bundle id>`) follow `BY_BUNDLE_ID`; on devices the iPhone and the Watch
 ship under the App Store record's identifier instead (`BY_DEVICE_BUNDLE_ID`), and the Watch app's
-`WKCompanionAppBundleIdentifier` follows it, so the two always agree. At launch the app reads what
-it was signed with (the Mac from its entitlements, an iPhone from its provisioning profile) and
-hides iCloud sync when the build can't use it.
+`WKCompanionAppBundleIdentifier` follows it, so the two always agree. At launch the app reads the
+entitlements in its code signature — the copy CloudKit checks, and the only one a TestFlight or
+App Store build carries — then an iPhone's provisioning profile, and hides iCloud sync unless one
+of them grants the container it asks for: CloudKit stops the app at launch over a container the
+build isn't entitled to.
 
 The entitlements use the development APNs environment: check the archive's distribution profile.
 Every Mac variant keeps the App Sandbox entitlements.
