@@ -261,3 +261,12 @@ GitHub Actions runs the portable checks on Linux for pushes and pull requests to
 
 The previous hosted macOS workflow was removed after its Swift compiler crashed on
 `HomeView.swift`. Swift compilation, tests and localization checks run locally with Xcode 27+.
+
+## License
+
+MIT, in [`LICENSE`](LICENSE) — the app, the Safari extension, the resolver and the site in `docs/`.
+
+The same notice opens `ThirdPartyNotices.txt`, and that is not duplication for its own sake: MIT
+asks for the notice to travel with the copies people install, and *Settings → About → Open Source
+Licenses* reads that file, so it is the only license text a Mac or an iPhone build actually
+carries. Change the year or the holder in one, change it in the other.

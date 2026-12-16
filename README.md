@@ -122,4 +122,9 @@ and `scripts/capture-altstore-screenshots.sh` refreshes the screenshots its stor
 
 Conventions, design decisions and on-device checks are in [DEVELOPMENT.md](DEVELOPMENT.md).
 
+## License
+
+MIT — see [LICENSE](LICENSE). It covers the app, the Safari extension, the resolver and the site
+in `docs/`. YouTube's name and logo are Google's, and are not covered by it.
+
 Unofficial client; not affiliated with YouTube or Google.
