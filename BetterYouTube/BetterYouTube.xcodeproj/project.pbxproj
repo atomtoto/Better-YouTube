@@ -1464,7 +1464,7 @@
 			repositoryURL = "https://github.com/alexeichhorn/YouTubeKit.git";
 			requirement = {
 				kind = exactVersion;
-				version = 0.4.9;
+				version = 0.4.12;
 			};
 		};
 		A70A00000000000000000003 /* XCRemoteSwiftPackageReference "Sparkle" */ = {

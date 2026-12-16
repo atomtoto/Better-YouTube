@@ -1,4 +1,4 @@
-YouTubeKit 0.4.9 — https://github.com/alexeichhorn/YouTubeKit
+YouTubeKit 0.4.12 — https://github.com/alexeichhorn/YouTubeKit
 
 MIT License
 

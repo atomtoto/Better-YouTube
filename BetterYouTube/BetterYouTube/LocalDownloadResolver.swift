@@ -10,8 +10,16 @@ actor LocalDownloadResolver {
     /// What YouTube offers for a video, read on the device. YouTubeKit's extractor is a class that
     /// isn't safe to share and does its own asynchronous work, so it is made, used and let go in
     /// one call away from the actor; only the streams it finds — plain values — come back.
+    ///
+    /// A video served with preroll ads hands out URLs that answer 403 until those ads could have
+    /// been skipped, and asking too early can keep them failing for their whole lifetime. Waiting
+    /// here is what stops the length probe and every chunk after it from meeting that 403.
     nonisolated private static func streams(for videoID: String) async throws -> [YouTubeKit.Stream] {
-        try await YouTube(videoID: videoID, methods: [.local]).streams
+        let streams = try await YouTube(videoID: videoID, methods: [.local]).streams
+        if let latest = streams.max(by: { $0.availableAt < $1.availableAt }) {
+            try await latest.waitUntilAvailable()
+        }
+        return streams
     }
 
     /// Resolves one muxed H.264/AAC stream that AVPlayer can keep feeding while WebKit is

@@ -179,9 +179,13 @@ a provisioned iPhone (lock, interruptions, reconnection).
 
 ## Downloads
 
-- [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit) is pinned at **0.4.9** and always called
+- [YouTubeKit](https://github.com/alexeichhorn/YouTubeKit) is pinned at **0.4.12** and always called
   with `methods: [.local]`: its remote fallback is never used. A local failure never falls back to
-  the server either.
+  the server either. Bump it whenever downloads stop resolving: extraction breaks with YouTube's
+  player, and the fix lands in this library first. 0.4.12 brings the 8-digit signature timestamp,
+  the `tv-player-ias` variant and the embed fallback; 0.4.11 brings `waitUntilAvailable()`, which
+  `LocalDownloadResolver` awaits before it asks for a byte, since a preroll ad makes a stream URL
+  answer 403 for the rest of its life.
 - Media is fetched in 4 MiB ranges (YouTube refuses unbounded requests) in a background
   `URLSession`, two videos at a time. Each stage and byte offset is saved in the manifest, so
   transfers survive a relaunch. Tracks are joined with AVFoundation, without re-encoding.
