@@ -73,6 +73,16 @@ enum PlaylistVideosSortOrder: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Whether the order is made of what YouTube's own page doesn't say. A playlist read from the
+    /// website carries a title and a thumbnail and nothing else — no date, no view count — and
+    /// those two have to be asked of the Data API before these orders can mean anything.
+    var needsDetails: Bool {
+        switch self {
+        case .newest, .oldest, .mostViewed: true
+        case .playlist, .title: false
+        }
+    }
+
     /// The videos in that order, which is what the list shows and what Play, Shuffle and the
     /// queue behind them follow. A video with no date, or no view count to speak of, has nothing
     /// to be sorted by: it goes last either way. Ties keep the playlist's own order, so the same
@@ -399,6 +409,19 @@ struct PlaylistDetailView: View {
     /// the queue behind a tapped video follow.
     private var videos: [Video] { sortOrder.sorted(viewModel.videos) }
 
+    /// Puts the chosen order into practice.
+    ///
+    /// The dates and view counts it may be made of are fetched when they are missing: a playlist
+    /// read from the website carries neither. For an order the listener has just picked the rest
+    /// of the list comes with them, since the most viewed video of a playlist is rarely on its
+    /// first page; an order remembered from last time takes what has loaded so far, which is what
+    /// the list showed before it existed.
+    private func applySort(loadingWholeList: Bool) async {
+        guard sortOrder != .playlist else { return }
+        if sortOrder.needsDetails { await viewModel.fillInDetails() }
+        if loadingWholeList { await viewModel.loadAll() }
+    }
+
     var body: some View {
         Group {
             if viewModel.isLoading && viewModel.videos.isEmpty {
@@ -411,7 +434,7 @@ struct PlaylistDetailView: View {
                         PlaylistHeaderView(
                             playlist: playlist,
                             videoCount: videos.count,
-                            isPreparing: viewModel.isLoadingAll,
+                            isPreparing: viewModel.isLoadingAll || viewModel.isFillingDetails,
                             onPlay: {
                                 Task {
                                     await viewModel.loadAll()
@@ -470,7 +493,10 @@ struct PlaylistDetailView: View {
                 .minimizesPlayerBarOnScroll()
                 .warmPage()
                 .refreshable {
+                    // A reload replaces the list with what the page knows — titles and
+                    // thumbnails — so the order has to be put back into practice.
                     await viewModel.load()
+                    await applySort(loadingWholeList: false)
                 }
             }
         }
@@ -484,18 +510,19 @@ struct PlaylistDetailView: View {
             }
             #if os(macOS)
             ToolbarItem(placement: .primaryAction) {
-                RefreshButton { await viewModel.load() }
+                RefreshButton {
+                    await viewModel.load()
+                    await applySort(loadingWholeList: false)
+                }
             }
             #endif
         }
-        .onChange(of: sortOrder) { _, order in
-            // An order applied to half a playlist puts the wrong video first — the most viewed
-            // one may be three pages down. The rest is fetched first, as Play and Shuffle do.
-            guard order != .playlist, viewModel.canLoadMore else { return }
-            Task { await viewModel.loadAll() }
+        .onChange(of: sortOrder) { _, _ in
+            Task { await applySort(loadingWholeList: true) }
         }
         .task {
             if viewModel.videos.isEmpty { await viewModel.load() }
+            await applySort(loadingWholeList: false)
         }
     }
 }

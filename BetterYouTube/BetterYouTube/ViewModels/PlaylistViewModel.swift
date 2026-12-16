@@ -13,6 +13,8 @@ final class PlaylistViewModel: ObservableObject {
     @Published private(set) var loadMoreError: String?
     /// True while Play, Shuffle or a sort fetch the rest of the list first.
     @Published private(set) var isLoadingAll = false
+    /// True while the dates and view counts are being filled in.
+    @Published private(set) var isFillingDetails = false
 
     /// How many further pages Play and Shuffle fetch at most: with the first, a thousand videos,
     /// for twenty quota units.
@@ -92,5 +94,25 @@ final class PlaylistViewModel: ObservableObject {
         let page = try await service.videos(inPlaylist: playlist.id, pageToken: nil)
         videos = page.items
         nextPageToken = page.nextPageToken
+    }
+
+    /// Fills in what the website's page doesn't say: when each video was published, and how many
+    /// views it has — the two things the orders by date and by views are made of. Without them
+    /// every video in a playlist read from the site has nothing to be sorted by, and those orders
+    /// left the list exactly as it was.
+    ///
+    /// Asked for only when one of those orders is chosen, because it costs a quota unit per fifty
+    /// videos, and a playlist opened to be played needs none of it. The list keeps the order it
+    /// came in: this fills blanks, it doesn't reorder, and a video the API doesn't return — deleted
+    /// or private — stays as the page described it.
+    func fillInDetails() async {
+        guard !isFillingDetails,
+              videos.contains(where: { $0.publishedAt == nil || $0.viewCount == nil }) else { return }
+        isFillingDetails = true
+        defer { isFillingDetails = false }
+        let ids = videos.map(\.id)
+        guard let detailed = try? await service.videos(ids: ids), !detailed.isEmpty else { return }
+        let byId = Dictionary(detailed.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        videos = videos.map { byId[$0.id] ?? $0 }
     }
 }

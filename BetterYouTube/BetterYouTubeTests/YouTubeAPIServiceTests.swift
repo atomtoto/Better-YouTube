@@ -509,3 +509,66 @@ enum Fixture {
         }, next: next)
     }
 }
+
+/// The dates and view counts a playlist read from the website doesn't carry — what the orders by
+/// date and by views are made of. Without them those orders left the list exactly as it was.
+@MainActor
+struct PlaylistDetailsTests {
+    @Test("A page that knows only titles and thumbnails is filled in where the API can say more")
+    func fillsInWhatThePageLeavesOut() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "playlistItems") { _ in Fixture.playlistItems(["a1", "a2"], next: nil) }
+        let viewModel = PlaylistViewModel(playlist: playlist, service: stub.service)
+
+        // The details aren't asked for on the way in: a playlist opened to be played costs what it
+        // always did. Without them the list has a date but no view count.
+        await viewModel.load()
+        #expect(viewModel.videos.map(\.id) == ["a1", "a2"])
+        #expect(viewModel.videos.first?.publishedAt != nil)
+        #expect(viewModel.videos.first?.viewCount == nil)
+
+        stub.respond(to: "videos") { request in
+            #expect(request.query["id"] == "a1,a2")
+            return Fixture.videos(["a1", "a2"])
+        }
+        await viewModel.fillInDetails()
+
+        // The playlist's own order survives the filling in, and the row gains its length.
+        #expect(viewModel.videos.map(\.id) == ["a1", "a2"])
+        #expect(viewModel.videos.first?.viewCount == 1234)
+        #expect(viewModel.videos.first?.duration == "10:35")
+    }
+
+    @Test("A list that already knows both is not asked about again")
+    func leavesAFullListAlone() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "playlistItems") { _ in Fixture.playlistItems(["a1"], next: nil) }
+        stub.respond(to: "videos") { _ in Fixture.videos(["a1"]) }
+        let viewModel = PlaylistViewModel(playlist: playlist, service: stub.service)
+        await viewModel.load()
+
+        let asked = stub.requests.count
+        await viewModel.fillInDetails()
+        #expect(stub.requests.count == asked)
+    }
+
+    @Test("A video the details call doesn't know keeps what the page said")
+    func keepsWhatItHas() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "playlistItems") { _ in Fixture.playlistItems(["kept", "gone"], next: nil) }
+        let viewModel = PlaylistViewModel(playlist: playlist, service: stub.service)
+        await viewModel.load()
+
+        stub.respond(to: "videos") { _ in Fixture.videos(["kept"]) }
+        await viewModel.fillInDetails()
+
+        #expect(viewModel.videos.map(\.id) == ["kept", "gone"])
+        #expect(viewModel.videos[0].viewCount == 1234)
+        #expect(viewModel.videos[1].viewCount == nil)
+        #expect(viewModel.videos[1].title == "Video gone")
+    }
+
+    private var playlist: Playlist {
+        Playlist(id: "PL1", title: "List", description: "", thumbnailURL: nil, itemCount: 2)
+    }
+}
