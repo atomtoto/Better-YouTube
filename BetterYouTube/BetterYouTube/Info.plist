@@ -49,7 +49,7 @@
 	<!-- The CloudKit container in the entitlements, for the code to ask for: it follows the
 	     bundle identifier, which Config/Signing.xcconfig lets each developer choose. -->
 	<key>BYCloudKitContainer</key>
-	<string>iCloud.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<string>$(BY_CLOUDKIT_CONTAINER)</string>
 	<!-- Whether the entitlements grant iCloud, written in from the setting that chooses them:
 	     CloudKit stops the app at launch over a container the build wasn't signed for, so the app
 	     has to know before it asks, and iOS can't read its own signature. -->

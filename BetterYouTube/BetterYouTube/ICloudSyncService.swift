@@ -8,10 +8,11 @@ import Security
 @MainActor
 final class ICloudSyncService: ObservableObject {
     static let shared = ICloudSyncService()
-    /// The container the entitlements name. It follows the bundle identifier, which each
-    /// developer may choose (see Config/Signing.xcconfig), so it is read from the Info.plist.
+    /// The container the entitlements name. Every platform shares it — the one the App Store
+    /// record names, `BY_CLOUDKIT_CONTAINER` in Config/Signing.xcconfig — so it is read from the
+    /// Info.plist rather than spelled out here.
     static let containerIdentifier = Bundle.main.object(forInfoDictionaryKey: "BYCloudKitContainer") as? String
-        ?? "iCloud.com.atomtoto.BetterYouTube"
+        ?? "iCloud.atomtoto.BetterYouTube"
     static let zoneID = CKRecordZone.ID(zoneName: "BetterYouTubeLibrary")
     static let recordType = "LibraryEntry"
     static let enabledKey = "icloud_sync_enabled"

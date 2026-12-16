@@ -25,14 +25,17 @@ to read, so there the answer is yes — Xcode Cloud runs the same script from
 `ci_scripts/ci_pre_xcodebuild.sh`, and what a runner signs comes from an App Store Connect record,
 a paid team — and `BY_SIGNING_ICLOUD=NO` in a workflow's environment turns it off for a build that
 must not have iCloud. `scripts/archive-ios.sh` asks for it outright (`BY_ICLOUD=YES`), and refuses
-an export that came back without the container. The Watch app, the tests and the iCloud container
-(`iCloud.<bundle id>`) follow `BY_BUNDLE_ID`; on devices the iPhone and the Watch
-ship under the App Store record's identifier instead (`BY_DEVICE_BUNDLE_ID`), and the Watch app's
-`WKCompanionAppBundleIdentifier` follows it, so the two always agree. At launch the app hides iCloud
-sync when the build it runs can't use it: CloudKit stops the app at launch over a container the
-build wasn't signed for. The Mac reads its code signature; an iPhone reads the `BYICloudEntitled`
-flag its Info.plist was built with, written from the same setting that picks the entitlements, and
-its provisioning profile when the build carries one — the stricter of the two wins.
+an export that came back without the container. The Watch app and the tests follow `BY_BUNDLE_ID`;
+on devices the iPhone and the Watch ship under the App Store record's identifier instead
+(`BY_DEVICE_BUNDLE_ID`), and the Watch app's `WKCompanionAppBundleIdentifier` follows it, so the two
+always agree. The CloudKit container is one for every platform — `BY_CLOUDKIT_CONTAINER`, which
+follows that record's identifier too — so the Mac's App ID, and its Developer ID profile when the
+Mac ships that way, has to be associated with the same container to be signed for it. At launch the
+app hides iCloud sync when the build it runs can't use it: CloudKit stops the app at launch over a
+container the build wasn't signed for. The Mac reads its code signature; an iPhone reads the
+`BYICloudEntitled` flag its Info.plist was built with, written from the same setting that picks the
+entitlements, and its provisioning profile when the build carries one — the stricter of the two
+wins.
 
 The entitlements use the development APNs environment: check the archive's distribution profile.
 Every Mac variant keeps the App Sandbox entitlements.

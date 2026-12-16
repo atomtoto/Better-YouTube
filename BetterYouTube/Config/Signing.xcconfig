@@ -22,6 +22,12 @@ BY_DEVICE_BUNDLE_ID = atomtoto.BetterYouTube
 BY_COMPANION_BUNDLE_ID = $(BY_BUNDLE_ID)
 BY_COMPANION_BUNDLE_ID[sdk=watchos*] = $(BY_DEVICE_BUNDLE_ID)
 
+// The one CloudKit container every platform shares — iPhone, iPad, the simulator and the Mac —
+// so the library is a single container rather than one per bundle identifier. It follows the App
+// Store record's identifier, the one the app ships under on a device; the Mac's own App ID (and
+// its Developer ID profile) has to be associated with that container to sign it.
+BY_CLOUDKIT_CONTAINER = iCloud.$(BY_DEVICE_BUNDLE_ID)
+
 // iCloud sync and push notifications. Overwritten by the generated file below.
 BY_ICLOUD = NO
 #include? "Detected.xcconfig"
