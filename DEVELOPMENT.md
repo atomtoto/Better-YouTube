@@ -20,8 +20,13 @@ Setup is in the [README](README.md).
 
 Before every build, both schemes run `scripts/detect-signing.sh`, which writes whether the team is
 free to `Config/Detected.xcconfig`; `Config/Signing.xcconfig` then picks the entitlements
-(`*-PersonalTeam`, `*-iCloud`, or the full iOS file with CarPlay). The Watch app, the tests and the
-iCloud container (`iCloud.<bundle id>`) follow `BY_BUNDLE_ID`; on devices the iPhone and the Watch
+(`*-PersonalTeam`, `*-iCloud`, or the full iOS file with CarPlay). A runner has no Xcode preferences
+to read, so there the answer is yes — Xcode Cloud runs the same script from
+`ci_scripts/ci_pre_xcodebuild.sh`, and what a runner signs comes from an App Store Connect record,
+a paid team — and `BY_SIGNING_ICLOUD=NO` in a workflow's environment turns it off for a build that
+must not have iCloud. `scripts/archive-ios.sh` asks for it outright (`BY_ICLOUD=YES`), and refuses
+an export that came back without the container. The Watch app, the tests and the iCloud container
+(`iCloud.<bundle id>`) follow `BY_BUNDLE_ID`; on devices the iPhone and the Watch
 ship under the App Store record's identifier instead (`BY_DEVICE_BUNDLE_ID`), and the Watch app's
 `WKCompanionAppBundleIdentifier` follows it, so the two always agree. At launch the app hides iCloud
 sync when the build it runs can't use it: CloudKit stops the app at launch over a container the

@@ -7,6 +7,12 @@
 # Xcode remembers, for every team it knows, whether it is a free "Personal Team"
 # (isFreeProvisioningTeam). An unknown team, or none, gives NO: the build any account can sign.
 #
+# A CI runner has no Xcode preferences to remember anything — Xcode Cloud runs this through
+# ci_scripts/ci_pre_xcodebuild.sh — and what such a runner signs comes from an App Store Connect
+# record, which takes a paid membership: the only kind that can sign iCloud. So there the answer is
+# YES; on a developer's machine it is NO until the preferences name the team. BY_SIGNING_ICLOUD=YES
+# or =NO settles it anywhere, for a workflow that has to say otherwise.
+#
 # Adapted from SBU2's Scripts/detect-signing.sh.
 set -eu
 
@@ -20,6 +26,7 @@ if [ -z "$team" ] && [ -f "$root/Config/Local.xcconfig" ]; then
         "$root/Config/Local.xcconfig" | tail -1)
 fi
 
+answered=false
 icloud=NO
 if [ -n "$team" ]; then
     for key in IDEProvisioningTeamByIdentifier IDEProvisioningTeams; do
@@ -30,10 +37,29 @@ if [ -n "$team" ]; then
             /\}/ { if (id == team && free != "") { print free; exit } }
         ' || true)
         if [ -n "$free" ]; then
+            answered=true
             [ "$free" = 0 ] && icloud=YES
             break
         fi
     done
+fi
+
+is_ci=false
+if [ -n "${CI_WORKFLOW:-}" ]; then
+    is_ci=true
+else
+    case "${CI:-}" in
+        ""|false|FALSE|0|no|NO) ;;
+        *) is_ci=true ;;
+    esac
+fi
+
+if [ -n "${BY_SIGNING_ICLOUD:-}" ]; then
+    icloud="$BY_SIGNING_ICLOUD"
+elif [ "$answered" = false ]; then
+    # Nothing on this machine knows the team: a CI runner signs for a paid one, anything else is
+    # the build any account can sign.
+    if [ "$is_ci" = true ]; then icloud=YES; else icloud=NO; fi
 fi
 
 mkdir -p "$root/Config"

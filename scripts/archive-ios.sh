@@ -9,7 +9,8 @@
 # Signing is the project's own: automatic, with the team from Config/Local.xcconfig, under the
 # App Store record's identifier (BY_DEVICE_BUNDLE_ID). Create the app record in App Store
 # Connect before the first archive, with iCloud and push enabled on its App ID, or there is
-# nothing for the profile to attach to.
+# nothing for the profile to attach to. The archive asks for iCloud outright (BY_ICLOUD=YES): a
+# build shipped without it launches with sync off, and the check below refuses one.
 #
 # The IPA is exported with manageAppVersionAndBuildNumber off: Xcode otherwise rewrites
 # CFBundleVersion to a number of its own, and the AltStore source would list a build that does
@@ -54,7 +55,7 @@ archive="$work/BetterYouTube.xcarchive"
 
 echo "Archiving…"
 if ! xcodebuild -project "$project" -scheme BetterYouTube -configuration Release \
-        -destination 'generic/platform=iOS' -archivePath "$archive" \
+        -destination 'generic/platform=iOS' -archivePath "$archive" BY_ICLOUD=YES \
         -allowProvisioningUpdates archive > "$work/archive.log" 2>&1; then
     tail -40 "$work/archive.log" >&2
     echo "Archiving failed. Signing errors name the App ID or container to fix in the developer portal." >&2
