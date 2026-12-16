@@ -29,6 +29,7 @@ Environment:
   RESOLVER_TOKEN  if set, POST / requires it (Bearer or Api-Key), and /media links are signed
   MAX_HEIGHT      hard ceiling on resolution regardless of what the app asks (default 1080)
   ALLOW_MUX       set to 0 to refuse anything needing muxing, keeping this server bandwidth-free
+  MAX_STREAMS     how many muxed downloads it will carry at once (default 2, 0 refuses them)
   SETUP_MINUTES   how long after boot the setup page at / stays open (default 30, 0 disables it)
   COOKIES_FILE    path to a Netscape-format cookies file, for when YouTube demands a sign-in.
                   Read the warning by COOKIES_FILE below before using one.
@@ -45,6 +46,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -55,6 +57,15 @@ TOKEN = os.environ.get("RESOLVER_TOKEN", "")
 MAX_HEIGHT = int(os.environ.get("MAX_HEIGHT", "1080"))
 ALLOW_MUX = os.environ.get("ALLOW_MUX", "1") not in ("0", "false", "no")
 SETUP_MINUTES = int(os.environ.get("SETUP_MINUTES", "30"))
+
+# How many muxed downloads this server will carry at once. Each one is an ffmpeg reading two
+# streams and writing a third, so the cap is about memory and bandwidth rather than politeness:
+# the HTTP layer takes a thread per connection and will happily accept a hundred, but the box runs
+# out of room long before it runs out of threads. A download turned away can be retried; a machine
+# that has started swapping has to be restarted.
+# 0 refuses the muxed path the way `ALLOW_MUX=0` does, and 1 makes a queue of every second phone.
+MAX_STREAMS = int(os.environ.get("MAX_STREAMS", "2"))
+STREAM_SLOTS = threading.BoundedSemaphore(MAX_STREAMS)
 
 # A cookies file makes every request here an authenticated one, which is how you get past a
 # YouTube that has decided this address looks automated.
@@ -211,6 +222,27 @@ def link_is_valid(params):
     given = params.get("s", [""])[0]
     expected = sign(params.get("v", [""])[0], params.get("h", ["0"])[0], expires)
     return hmac.compare_digest(given, expected)
+
+
+# --------------------------------------------------------------------------- streaming
+
+
+def stop(process, timeout=10):
+    """Ends ffmpeg, and kills it if it will not go.
+
+    `wait(timeout=...)` raises `TimeoutExpired` rather than returning, and letting that out of
+    `serve_media` turns one cancelled download into a traceback in the log of a server that is
+    otherwise fine. A process stuck writing into a socket nobody is reading is exactly the case
+    that needs the harder signal, so it gets one.
+    """
+    if process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
 
 
 # --------------------------------------------------------------------------- HTTP
@@ -442,34 +474,44 @@ class Handler(BaseHTTPRequestHandler):
         if not video or not audio:
             return self.send_error_json(404, "no_format", "No usable stream at or below that height.")
 
-        # `frag_keyframe+empty_moov` is what makes an MP4 writable to a pipe: an ordinary one puts
-        # its index at the end, which needs a seekable output. A fragmented one plays fine in
-        # AVPlayer and starts arriving immediately.
-        command = [
-            "ffmpeg", "-hide_banner", "-loglevel", "error",
-            "-i", video["url"], "-i", audio["url"],
-            "-map", "0:v:0", "-map", "1:a:0", "-c", "copy",
-            "-movflags", "frag_keyframe+empty_moov+default_base_moof",
-            "-f", "mp4", "pipe:1",
-        ]
-
-        self.send_response(200)
-        self.send_header("Content-Type", "video/mp4")
-        # No Content-Length: the size isn't known until it has all been muxed. The app shows a
-        # bar without a percentage in that case rather than a wrong one.
-        self.send_header("Content-Disposition", f'attachment; filename="{video_id}.mp4"')
-        self.end_headers()
-
-        process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        # A slot is taken before the first byte and given back when the stream ends, whichever way
+        # it ends. Refused rather than queued: the app retries a download on its own, and a request
+        # parked on a semaphore is one the phone has already given up waiting for.
+        if not STREAM_SLOTS.acquire(blocking=False):
+            return self.send_error_json(429, "busy", (
+                "The resolver is already joining as many downloads as it will at once. "
+                "Try again in a moment."
+            ))
         try:
-            shutil.copyfileobj(process.stdout, self.wfile, length=256 * 1024)
-        except (BrokenPipeError, ConnectionResetError):
-            # The phone hung up — a cancelled or paused download. Nothing to report.
-            pass
+            # `frag_keyframe+empty_moov` is what makes an MP4 writable to a pipe: an ordinary one
+            # puts its index at the end, which needs a seekable output. A fragmented one plays fine
+            # in AVPlayer and starts arriving immediately.
+            command = [
+                "ffmpeg", "-hide_banner", "-loglevel", "error",
+                "-i", video["url"], "-i", audio["url"],
+                "-map", "0:v:0", "-map", "1:a:0", "-c", "copy",
+                "-movflags", "frag_keyframe+empty_moov+default_base_moof",
+                "-f", "mp4", "pipe:1",
+            ]
+
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            # No Content-Length: the size isn't known until it has all been muxed. The app shows a
+            # bar without a percentage in that case rather than a wrong one.
+            self.send_header("Content-Disposition", f'attachment; filename="{video_id}.mp4"')
+            self.end_headers()
+
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            try:
+                shutil.copyfileobj(process.stdout, self.wfile, length=256 * 1024)
+            except (BrokenPipeError, ConnectionResetError):
+                # The phone hung up — a cancelled or paused download. Nothing to report.
+                pass
+            finally:
+                process.stdout.close()
+                stop(process)
         finally:
-            process.stdout.close()
-            process.terminate()
-            process.wait(timeout=10)
+            STREAM_SLOTS.release()
 
 
 # A page rather than a JSON blob because of who reads it: someone who has just deployed this and

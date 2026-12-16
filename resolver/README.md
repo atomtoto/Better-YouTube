@@ -92,6 +92,7 @@ Every one of these has a working default. The list is short on purpose.
 | `RESOLVER_TOKEN` | If set, `POST /` needs it and `/media` links are signed with it. **Set this** on anything reachable from the internet; without it, whoever finds the address can use it. |
 | `MAX_HEIGHT` | Ceiling regardless of what the app asks for. `720` keeps the muxed path cheaper. |
 | `ALLOW_MUX` | `0` refuses anything needing ffmpeg. |
+| `MAX_STREAMS` | How many joined downloads it will carry at once. Default `2`, which is about what a small machine can mux without swapping; `0` refuses them all. A download turned away is retried by the app. |
 | `SETUP_MINUTES` | How long the setup page stays open after boot. `0` turns it off. |
 | `COOKIES_FILE` | Path to an exported cookies file, for when YouTube demands a sign-in. The downloads become that account's — read the warning above. |
 | `PLAYER_CLIENT` | Comma-separated yt-dlp player clients to try, e.g. `ios,web`. Only when a yt-dlp thread tells you to. |

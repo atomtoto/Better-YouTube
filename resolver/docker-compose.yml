@@ -21,6 +21,10 @@ services:
       # carries video. Downloads are then capped at whatever YouTube already offers joined.
       ALLOW_MUX: "${ALLOW_MUX:-1}"
 
+      # How many joined downloads it will carry at once: each one is an ffmpeg reading two streams,
+      # so this is what keeps a small machine from running out of memory rather than threads.
+      MAX_STREAMS: "${MAX_STREAMS:-2}"
+
       # How long the setup page at / stays open after a restart. 0 turns it off.
       SETUP_MINUTES: "${SETUP_MINUTES:-30}"
 

@@ -4,14 +4,17 @@
 The extractor is stubbed throughout, so these run offline, in a second, without yt-dlp installed
 and without asking YouTube for anything. What they cover is the part that is actually this
 server's own work: routing, auth, reading the height out of whichever name the app used, picking
-a format, and signing and expiring the /media links.
+a format, the number of streams it will join at once, and signing and expiring the /media links.
 
     python3 test_server.py
 """
+import io
 import json
 import os
+import subprocess
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -34,12 +37,36 @@ SPLIT_ONLY = {"formats": [
 ]}
 
 PORT = 8137
-state = {"info": PROGRESSIVE}
+state = {"info": PROGRESSIVE, "muxed": b""}
 failures = []
 
 
 class StubHandler(server.Handler):
     extractor = staticmethod(lambda video_id: state["info"])
+
+
+class FakeProcess:
+    """Stands in for ffmpeg.
+
+    The muxed path is this server's own work — the slot, the headers, the copy, the cleanup — and
+    none of that needs a real encoder to be checked. What comes out of `stdout` is whatever this
+    was given.
+    """
+
+    def __init__(self, command, **kwargs):
+        self.stdout = io.BytesIO(state["muxed"])
+
+    def poll(self):
+        return 0
+
+    def terminate(self):
+        pass
+
+    def kill(self):
+        pass
+
+    def wait(self, timeout=None):
+        return 0
 
 
 def call(path="/", body=None, token="s3cret", method="POST", headers=None):
@@ -259,6 +286,57 @@ def main():
         True,
     )
     raising.shutdown()
+
+    print("a stream takes one of a small number of slots")
+    # The cap is what keeps a small machine from muxing more than it can hold, so the refusal has
+    # to arrive before the first byte of video does: a 200 followed by nothing helps nobody.
+    state["info"] = SPLIT_ONLY
+    link = server.media_link("dQw4w9WgXcQ", 1080, "https://box.example.com")
+    link = link.split("https://box.example.com")[1]
+    slots_before = server.STREAM_SLOTS
+    server.STREAM_SLOTS = threading.BoundedSemaphore(1)
+    server.STREAM_SLOTS.acquire()
+    status, reply = call(link, method="GET", token=None)
+    check("a download over the cap is turned away", status, 429)
+    check(
+        "and says to come back rather than failing oddly",
+        "try again" in reply.get("error", {}).get("message", "").lower(),
+        True,
+    )
+    server.STREAM_SLOTS.release()
+    server.STREAM_SLOTS = slots_before
+    state["info"] = PROGRESSIVE
+
+    print("a muxed download is ffmpeg's output, and gives its slot back")
+    state["info"] = SPLIT_ONLY
+    state["muxed"] = b"\x00\x00\x00\x18ftypmp42"
+    original_popen = server.subprocess.Popen
+    server.subprocess.Popen = FakeProcess
+    server.STREAM_SLOTS = threading.BoundedSemaphore(1)
+    link = server.media_link("dQw4w9WgXcQ", 1080, "https://box.example.com")
+    link = link.split("https://box.example.com")[1]
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT}{link}") as response:
+            check("it answers 200", response.status, 200)
+            check("as a video", response.headers.get("Content-Type"), "video/mp4")
+            check("with what ffmpeg wrote", response.read(), state["muxed"])
+        check("and gives its slot back", server.STREAM_SLOTS.acquire(blocking=False), True)
+    finally:
+        server.subprocess.Popen = original_popen
+        server.STREAM_SLOTS = slots_before
+    state["info"] = PROGRESSIVE
+
+    print("an ffmpeg that won't stop is killed rather than raised")
+    # `wait(timeout=...)` raises instead of returning, and a traceback out of a cancelled download
+    # is how a working resolver looks broken in its own log.
+    stubborn = subprocess.Popen([
+        sys.executable, "-c",
+        "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)",
+    ])
+    started = time.time()
+    server.stop(stubborn, timeout=0.2)
+    check("it ends", stubborn.poll() is not None, True)
+    check("without waiting out the whole grace period", time.time() - started < 5, True)
 
     print("the rest")
     check("health", call("/health", method="GET", token=None)[1].get("status"), "ok")
