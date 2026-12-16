@@ -1,5 +1,149 @@
 import SwiftUI
 
+/// How the account's playlists are listed — the order the account keeps them in until asked
+/// otherwise.
+enum PlaylistsSortOrder: String, CaseIterable, Identifiable {
+    case account
+    case title
+    case videos
+
+    static let storageKey = "playlists_sort_order"
+
+    var id: String { rawValue }
+
+    /// What the menu calls each order. `title` is one of the orders already.
+    var label: LocalizedStringKey {
+        switch self {
+        case .account: "Account Order"
+        case .title: "Title"
+        case .videos: "Most Videos"
+        }
+    }
+
+    /// The playlists in that order. Ties — two with the same name, two with as many videos — keep
+    /// the order they arrived in, so the list only moves when the order says it should.
+    func sorted(_ playlists: [Playlist]) -> [Playlist] {
+        guard self != .account, playlists.count > 1 else { return playlists }
+        let arrival = arrivalOrder(of: playlists.map(\.id))
+        return playlists.sorted { left, right in
+            switch self {
+            case .account:
+                break
+            case .title:
+                let order = left.title.localizedStandardCompare(right.title)
+                if order != .orderedSame { return order == .orderedAscending }
+            case .videos:
+                switch (left.itemCount, right.itemCount) {
+                case let (leftCount?, rightCount?) where leftCount != rightCount:
+                    return leftCount > rightCount
+                case (.some, nil):
+                    return true
+                case (nil, .some):
+                    return false
+                default:
+                    break
+                }
+            }
+            return (arrival[left.id] ?? 0) < (arrival[right.id] ?? 0)
+        }
+    }
+}
+
+/// How a playlist's videos are listed — the order the playlist itself keeps until asked
+/// otherwise.
+enum PlaylistVideosSortOrder: String, CaseIterable, Identifiable {
+    case playlist
+    case newest
+    case oldest
+    case mostViewed
+    case title
+
+    static let storageKey = "playlist_videos_sort_order"
+
+    var id: String { rawValue }
+
+    /// What the menu calls each order. `title` is one of the orders already.
+    var label: LocalizedStringKey {
+        switch self {
+        case .playlist: "Playlist Order"
+        case .newest: "Newest First"
+        case .oldest: "Oldest First"
+        case .mostViewed: "Most Viewed"
+        case .title: "Title"
+        }
+    }
+
+    /// The videos in that order, which is what the list shows and what Play, Shuffle and the
+    /// queue behind them follow. A video with no date, or no view count to speak of, has nothing
+    /// to be sorted by: it goes last either way. Ties keep the playlist's own order, so the same
+    /// list always reads the same.
+    func sorted(_ videos: [Video]) -> [Video] {
+        guard self != .playlist, videos.count > 1 else { return videos }
+        let arrival = arrivalOrder(of: videos.map(\.id))
+        return videos.sorted { left, right in
+            switch self {
+            case .playlist:
+                break
+            case .newest, .oldest:
+                switch (left.publishedAt, right.publishedAt) {
+                case let (leftDate?, rightDate?) where leftDate != rightDate:
+                    return self == .newest ? leftDate > rightDate : leftDate < rightDate
+                case (.some, nil):
+                    return true
+                case (nil, .some):
+                    return false
+                default:
+                    break
+                }
+            case .mostViewed:
+                switch (left.viewCount, right.viewCount) {
+                case let (leftViews?, rightViews?) where leftViews != rightViews:
+                    return leftViews > rightViews
+                case (.some, nil):
+                    return true
+                case (nil, .some):
+                    return false
+                default:
+                    break
+                }
+            case .title:
+                let order = left.title.localizedStandardCompare(right.title)
+                if order != .orderedSame { return order == .orderedAscending }
+            }
+            return (arrival[left.id] ?? 0) < (arrival[right.id] ?? 0)
+        }
+    }
+}
+
+/// Where each id first turned up in a list, so a sort leaves everything it doesn't sort by where
+/// it was.
+private func arrivalOrder(of ids: [String]) -> [String: Int] {
+    var arrival: [String: Int] = [:]
+    for (index, id) in ids.enumerated() where arrival[id] == nil { arrival[id] = index }
+    return arrival
+}
+
+/// The ways a list can be ordered, as a menu: the order in use is the one checked, which is what
+/// a `Picker` inside a `Menu` draws — the shape the system uses for exactly this.
+private struct SortMenu<Order: Identifiable & Hashable & CaseIterable>: View {
+    @Binding var selection: Order
+    /// What the menu calls each order. A closure rather than a protocol requirement, so the
+    /// wording stays with the list it sorts.
+    let title: (Order) -> LocalizedStringKey
+
+    var body: some View {
+        Menu {
+            Picker("Sort By", selection: $selection) {
+                ForEach(Array(Order.allCases)) { order in
+                    Text(title(order)).tag(order)
+                }
+            }
+        } label: {
+            Label("Sort By", systemImage: "arrow.up.arrow.down")
+        }
+    }
+}
+
 /// Reusable list of videos, used for "See All" destinations and every library category.
 struct VideoListView: View {
     private var player: PlayerManager { .shared }
@@ -137,9 +281,12 @@ struct PlaylistsView: View {
     var isLoading = false
     var onRefresh: (@Sendable () async -> Void)? = nil
     @State private var filter = ""
+    @AppStorage(PlaylistsSortOrder.storageKey) private var sortOrder = PlaylistsSortOrder.account
 
+    /// Liked Videos has its own row, and the order the account keeps the rest in is only one of
+    /// the ways to read them.
     private var displayedPlaylists: [Playlist] {
-        playlists.filter { !$0.isLikedVideos }
+        sortOrder.sorted(playlists.filter { !$0.isLikedVideos })
     }
 
     private var shown: [Playlist] {
@@ -195,6 +342,13 @@ struct PlaylistsView: View {
         }
         .navigationTitle("Playlists")
         .inlineNavigationBar()
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                if displayedPlaylists.count > 1 {
+                    SortMenu(selection: $sortOrder) { $0.label }
+                }
+            }
+        }
     }
 }
 
@@ -232,6 +386,7 @@ struct PlaylistCardView: View {
 struct PlaylistDetailView: View {
     private var player: PlayerManager { .shared }
     @StateObject private var viewModel: PlaylistViewModel
+    @AppStorage(PlaylistVideosSortOrder.storageKey) private var sortOrder = PlaylistVideosSortOrder.playlist
 
     init(playlist: Playlist) {
         _viewModel = StateObject(wrappedValue: PlaylistViewModel(playlist: playlist))
@@ -239,6 +394,10 @@ struct PlaylistDetailView: View {
 
     /// What the list it came from said — or, opened from a link, what the API has said since.
     private var playlist: Playlist { viewModel.playlist }
+
+    /// The videos in the order asked for: what the list shows, and the order Play, Shuffle and
+    /// the queue behind a tapped video follow.
+    private var videos: [Video] { sortOrder.sorted(viewModel.videos) }
 
     var body: some View {
         Group {
@@ -251,20 +410,20 @@ struct PlaylistDetailView: View {
                     Section {
                         PlaylistHeaderView(
                             playlist: playlist,
-                            videoCount: viewModel.videos.count,
+                            videoCount: videos.count,
                             isPreparing: viewModel.isLoadingAll,
                             onPlay: {
                                 Task {
                                     await viewModel.loadAll()
-                                    if let first = viewModel.videos.first {
-                                        player.play(first, upNext: viewModel.videos.after(first))
+                                    if let first = videos.first {
+                                        player.play(first, upNext: videos.after(first))
                                     }
                                 }
                             },
                             onShuffle: {
                                 Task {
                                     await viewModel.loadAll()
-                                    let shuffled = viewModel.videos.shuffled()
+                                    let shuffled = videos.shuffled()
                                     if let first = shuffled.first {
                                         player.play(first, upNext: Array(shuffled.dropFirst()))
                                     }
@@ -277,7 +436,7 @@ struct PlaylistDetailView: View {
                     }
 
                     Section {
-                        if viewModel.videos.isEmpty && !viewModel.isLoading {
+                        if videos.isEmpty && !viewModel.isLoading {
                             Text("This playlist has no videos.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
@@ -285,9 +444,9 @@ struct PlaylistDetailView: View {
                                 .padding(.vertical, 24)
                                 .listRowSeparator(.hidden)
                         } else {
-                            ForEach(viewModel.videos) { video in
+                            ForEach(videos) { video in
                                 Button {
-                                    player.play(video, upNext: viewModel.videos.after(video))
+                                    player.play(video, upNext: videos.after(video))
                                 } label: {
                                     VideoRowView(video: video)
                                 }
@@ -317,13 +476,24 @@ struct PlaylistDetailView: View {
         }
         .navigationTitle(playlist.title)
         .inlineNavigationBar()
-        #if os(macOS)
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                if videos.count > 1 {
+                    SortMenu(selection: $sortOrder) { $0.label }
+                }
+            }
+            #if os(macOS)
             ToolbarItem(placement: .primaryAction) {
                 RefreshButton { await viewModel.load() }
             }
+            #endif
         }
-        #endif
+        .onChange(of: sortOrder) { _, order in
+            // An order applied to half a playlist puts the wrong video first — the most viewed
+            // one may be three pages down. The rest is fetched first, as Play and Shuffle do.
+            guard order != .playlist, viewModel.canLoadMore else { return }
+            Task { await viewModel.loadAll() }
+        }
         .task {
             if viewModel.videos.isEmpty { await viewModel.load() }
         }
@@ -333,7 +503,7 @@ struct PlaylistDetailView: View {
 struct PlaylistHeaderView: View {
     let playlist: Playlist
     let videoCount: Int
-    /// True while the rest of the list is fetched before playing it.
+    /// True while the rest of the list is fetched — before playing it, or before sorting it.
     var isPreparing = false
     let onPlay: () -> Void
     let onShuffle: () -> Void

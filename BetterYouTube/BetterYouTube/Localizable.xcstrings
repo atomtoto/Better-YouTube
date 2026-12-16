@@ -789,6 +789,22 @@
         }
       }
     },
+    "Account Order" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordre du compte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden de la cuenta"
+          }
+        }
+      }
+    },
     "Automatically check for updates" : {
       "localizations" : {
         "fr" : {
@@ -5151,6 +5167,38 @@
         }
       }
     },
+    "Most Videos" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de vidéos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más vídeos"
+          }
+        }
+      }
+    },
+    "Most Viewed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les plus vues"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más vistas"
+          }
+        }
+      }
+    },
     "My Server" : {
       "localizations" : {
         "fr" : {
@@ -5291,6 +5339,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las nuevas versiones vienen de las releases de GitHub del proyecto."
+          }
+        }
+      }
+    },
+    "Newest First" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus récentes d’abord"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más recientes primero"
           }
         }
       }
@@ -5892,6 +5956,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "Oldest First" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus anciennes d’abord"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más antiguas primero"
           }
         }
       }
@@ -6765,6 +6845,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elementos de la playlist"
+          }
+        }
+      }
+    },
+    "Playlist Order" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordre de la playlist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden de la lista"
           }
         }
       }
@@ -9825,6 +9921,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este año"
+          }
+        }
+      }
+    },
+    "Title" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titre"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Título"
           }
         }
       }

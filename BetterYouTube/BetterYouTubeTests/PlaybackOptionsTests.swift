@@ -326,3 +326,66 @@ struct PlaybackHistoryTests {
               description: "", thumbnailURL: nil, publishedAt: nil)
     }
 }
+
+/// The two sorts: the account's playlists, and what a playlist holds.
+struct PlaylistSortTests {
+    @Test("A playlist keeps its own order unless another is asked for, which dates or views decide")
+    func playlistVideos() {
+        let newest = video("newest", published: 300, views: 5)
+        let middle = video("middle", published: 200, views: 50)
+        // No date and no view count to speak of: last, either way.
+        let unknown = video("unknown")
+        let list = [newest, middle, unknown]
+
+        #expect(PlaylistVideosSortOrder.playlist.sorted(list) == list)
+        #expect(PlaylistVideosSortOrder.newest.sorted(list) == [newest, middle, unknown])
+        #expect(PlaylistVideosSortOrder.oldest.sorted(list) == [middle, newest, unknown])
+        #expect(PlaylistVideosSortOrder.mostViewed.sorted(list) == [middle, newest, unknown])
+    }
+
+    @Test("As much to go on as another video leaves the two in the playlist's own order")
+    func tiesKeepTheListAsItWas() {
+        let first = video("first", title: "Same", published: 100, views: 10)
+        let second = video("second", title: "Same", published: 100, views: 10)
+        #expect(PlaylistVideosSortOrder.mostViewed.sorted([first, second]) == [first, second])
+        #expect(PlaylistVideosSortOrder.mostViewed.sorted([second, first]) == [second, first])
+        #expect(PlaylistVideosSortOrder.title.sorted([first, second]) == [first, second])
+        #expect(PlaylistVideosSortOrder.newest.sorted([second, first]) == [second, first])
+    }
+
+    @Test("A title sorts the way the system sorts names, whatever the capitals")
+    func titles() {
+        let beta = video("beta", title: "Beta")
+        let alpha = video("alpha", title: "alpha")
+        let gamma = video("gamma", title: "Gamma")
+        #expect(PlaylistVideosSortOrder.title.sorted([beta, alpha, gamma]) == [alpha, beta, gamma])
+    }
+
+    @Test("The account's playlists sort by name or by how many videos they hold, and its own order is untouched")
+    func playlists() {
+        let big = playlist("big", "Zed", 40)
+        let small = playlist("small", "alpha", 2)
+        // The count the account gave is a count, not a promise: a playlist without one goes last.
+        let unknown = playlist("unknown", "Mid", nil)
+        let list = [big, small, unknown]
+
+        #expect(PlaylistsSortOrder.account.sorted(list) == list)
+        #expect(PlaylistsSortOrder.title.sorted(list) == [small, unknown, big])
+        #expect(PlaylistsSortOrder.videos.sorted(list) == [big, small, unknown])
+    }
+
+    private func video(_ id: String, title: String? = nil, published: TimeInterval? = nil,
+                       views: Int? = nil) -> Video {
+        var video = Video(
+            id: id, title: title ?? id, channelId: "channel", channelTitle: "Channel",
+            description: "", thumbnailURL: nil,
+            publishedAt: published.map { Date(timeIntervalSince1970: $0) }
+        )
+        video.viewCount = views
+        return video
+    }
+
+    private func playlist(_ id: String, _ title: String, _ count: Int?) -> Playlist {
+        Playlist(id: id, title: title, description: "", thumbnailURL: nil, itemCount: count)
+    }
+}

@@ -42,6 +42,8 @@ enum AppReset {
         PlaybackPositionStore.shared.eraseLocalCopy()
         UserDefaults.standard.removeObject(forKey: MiniPlayerStyle.storageKey)
         UserDefaults.standard.removeObject(forKey: FloatingMiniPlayerSize.storageKey)
+        UserDefaults.standard.removeObject(forKey: PlaylistsSortOrder.storageKey)
+        UserDefaults.standard.removeObject(forKey: PlaylistVideosSortOrder.storageKey)
         UserDefaults.standard.removeObject(forKey: PlayerManager.autoplayKey)
         UserDefaults.standard.removeObject(forKey: HoldToSpeedUpPreference.storageKey)
         UserDefaults.standard.removeObject(forKey: SkipIntervalPreference.backKey)

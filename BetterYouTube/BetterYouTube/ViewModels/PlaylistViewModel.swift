@@ -11,7 +11,7 @@ final class PlaylistViewModel: ObservableObject {
     @Published var errorMessage: String?
     /// Why the next page didn't arrive. Kept apart from `errorMessage`, which replaces the list.
     @Published private(set) var loadMoreError: String?
-    /// True while Play or Shuffle fetch the rest of the list first.
+    /// True while Play, Shuffle or a sort fetch the rest of the list first.
     @Published private(set) var isLoadingAll = false
 
     /// How many further pages Play and Shuffle fetch at most: with the first, a thousand videos,
