@@ -8,7 +8,7 @@ final class SearchViewModel: ObservableObject {
     /// What is *typed* is the field's own, and never travels through here: announced on every
     /// key, the text drew the whole search screen again, results and all, which laid the list out
     /// under the finger on every character. See `SearchField`.
-    @Published private(set) var fieldText = FieldText(text: "")
+    @Published private(set) var fieldText = FieldText(text: "", serial: 0)
 
     /// A text for the field, and a serial: putting the same text in twice — tapping the recent
     /// search already in the field, clearing a field already empty — is still something the field
