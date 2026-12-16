@@ -424,12 +424,13 @@ final class ICloudSyncService: ObservableObject {
         #endif
         // Nothing readable: the build declares nothing, so it gets nothing. Read as entitled, a
         // build signed without iCloud went as far as making a container, and CloudKit stopped it.
-        guard let entitlements else { return false }
+        guard let entitlements = entitlements else { return false }
         let services = entitlements["com.apple.developer.icloud-services"] as? [String] ?? []
         guard services.contains("CloudKit") else { return false }
         // The container asked for has to be one the build was granted; CloudKit checks that too.
         let containers = entitlements["com.apple.developer.icloud-container-identifiers"] as? [String] ?? []
         return containers.contains(containerIdentifier)
+        #endif
     }
 
     /// The entitlements the app's code signature carries.
@@ -437,7 +438,7 @@ final class ICloudSyncService: ObservableObject {
         guard let task = SecTaskCreateFromSelf(nil) else { return nil }
         var granted: [String: Any] = [:]
         for key in ["com.apple.developer.icloud-services", "com.apple.developer.icloud-container-identifiers"] {
-            if let value = SecTaskCopyValueForEntitlement(task, key as CFString, nil) {
+            if let value = SecTaskCopyValueForEntitlement(task, key as CFString, nil) as? [String] {
                 granted[key] = value
             }
         }
