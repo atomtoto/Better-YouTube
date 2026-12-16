@@ -50,6 +50,11 @@
 	     bundle identifier, which Config/Signing.xcconfig lets each developer choose. -->
 	<key>BYCloudKitContainer</key>
 	<string>iCloud.$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<!-- Whether the entitlements grant iCloud, written in from the setting that chooses them:
+	     CloudKit stops the app at launch over a container the build wasn't signed for, so the app
+	     has to know before it asks, and iOS can't read its own signature. -->
+	<key>BYICloudEntitled</key>
+	<string>$(BY_ICLOUD_ENTITLED)</string>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>com.atomtoto.BetterYouTube.watching</string>

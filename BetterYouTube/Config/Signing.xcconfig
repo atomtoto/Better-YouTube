@@ -40,6 +40,16 @@ BY_IOS_SUFFIX_YES_NO = -iCloud
 BY_IOS_SUFFIX_YES_YES =
 BY_IOS_ENTITLEMENTS = BetterYouTube/BetterYouTube-iOS$(BY_IOS_SUFFIX_$(BY_ICLOUD)_$(BY_CARPLAY)).entitlements
 
+// Whether those entitlements grant iCloud, which the app reads at launch: iOS has no public way to
+// read its own code signature, and CloudKit stops the app at launch over a container the build
+// wasn't signed for. The CarPlay file keeps iCloud whatever BY_ICLOUD says — Apple only grants
+// CarPlay to a team that can have iCloud too.
+BY_ICLOUD_ENTITLED_NO_NO = NO
+BY_ICLOUD_ENTITLED_NO_YES = YES
+BY_ICLOUD_ENTITLED_YES_NO = YES
+BY_ICLOUD_ENTITLED_YES_YES = YES
+BY_ICLOUD_ENTITLED = $(BY_ICLOUD_ENTITLED_$(BY_ICLOUD)_$(BY_CARPLAY))
+
 // Mac: iCloud and push only; the App Sandbox is there with any team.
 BY_MAC_SUFFIX_NO = -PersonalTeam
 BY_MAC_SUFFIX_YES =

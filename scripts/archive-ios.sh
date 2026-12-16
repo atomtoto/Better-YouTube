@@ -155,6 +155,14 @@ if [ "$(plutil -extract aps-environment raw -o - "$entitlements" 2>/dev/null || 
     rm -f "$entitlements"
     exit 1
 fi
+# CloudKit is only usable when the signed app is granted a container, and the app asks for the one
+# its bundle identifier names: shipped without them, it launches with sync off instead of on.
+if ! /usr/libexec/PlistBuddy -c 'Print :com.apple.developer.icloud-container-identifiers' "$entitlements" 2>/dev/null \
+    | grep -qxF "iCloud.$bundle_id"; then
+    echo "The signed app has no iCloud container for $bundle_id: archive with BY_ICLOUD = YES." >&2
+    rm -f "$entitlements"
+    exit 1
+fi
 rm -f "$entitlements"
 
 # --- Report ---------------------------------------------------------------------------------
