@@ -44,7 +44,12 @@ printf '%s\n' "$version" | grep -Eq '^[0-9]+(\.[0-9]+)+$' || {
 tag="v$version"
 
 cd "$root"
-[ "$(uname -s)" = Darwin ] || { echo "Releasing needs macOS and Xcode." >&2; exit 2; }
+# The checks need Xcode; the tag does not. Anywhere else, --skip-checks is how a version is cut —
+# the workflow's own verify job then refuses what a tag cannot publish.
+if [ "$(uname -s)" != Darwin ] && "$checks"; then
+    echo "The checks need macOS and Xcode. Pass --skip-checks to tag from here." >&2
+    exit 2
+fi
 git fetch --quiet origin "+refs/heads/main:refs/remotes/origin/main"
 [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "Releases are published from main." >&2; exit 2; }
 [ -z "$(git status --porcelain)" ] || {
