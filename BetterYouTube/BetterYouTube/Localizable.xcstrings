@@ -6897,6 +6897,22 @@
         }
       }
     },
+    "Playlist Order Reversed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordre inverse de la playlist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden inverso de la lista"
+          }
+        }
+      }
+    },
     "Playlists" : {
       "localizations" : {
         "fr" : {

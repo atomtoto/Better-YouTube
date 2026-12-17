@@ -359,6 +359,19 @@ struct PlaylistSortTests {
         #expect(PlaylistVideosSortOrder.mostViewed.sorted(list) == [middle, newest, unknown])
     }
 
+    @Test("Read backwards, the playlist's own order is the same list the other way round")
+    func playlistVideosReversed() {
+        let first = video("first", published: 100)
+        let second = video("second", published: 300)
+        let third = video("third")
+        let list = [first, second, third]
+
+        #expect(PlaylistVideosSortOrder.reversed.sorted(list) == [third, second, first])
+        // A list of one, or of none, reads the same either way.
+        #expect(PlaylistVideosSortOrder.reversed.sorted([second]) == [second])
+        #expect(PlaylistVideosSortOrder.reversed.sorted([]).isEmpty)
+    }
+
     @Test("As much to go on as another video leaves the two in the playlist's own order")
     func tiesKeepTheListAsItWas() {
         let first = video("first", title: "Same", published: 100, views: 10)

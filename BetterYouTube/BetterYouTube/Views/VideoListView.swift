@@ -53,6 +53,7 @@ enum PlaylistsSortOrder: String, CaseIterable, Identifiable {
 /// otherwise.
 enum PlaylistVideosSortOrder: String, CaseIterable, Identifiable {
     case playlist
+    case reversed
     case newest
     case oldest
     case mostViewed
@@ -66,6 +67,7 @@ enum PlaylistVideosSortOrder: String, CaseIterable, Identifiable {
     var label: LocalizedStringKey {
         switch self {
         case .playlist: "Playlist Order"
+        case .reversed: "Playlist Order Reversed"
         case .newest: "Newest First"
         case .oldest: "Oldest First"
         case .mostViewed: "Most Viewed"
@@ -79,7 +81,7 @@ enum PlaylistVideosSortOrder: String, CaseIterable, Identifiable {
     var needsDetails: Bool {
         switch self {
         case .newest, .oldest, .mostViewed: true
-        case .playlist, .title: false
+        case .playlist, .reversed, .title: false
         }
     }
 
@@ -89,10 +91,12 @@ enum PlaylistVideosSortOrder: String, CaseIterable, Identifiable {
     /// list always reads the same.
     func sorted(_ videos: [Video]) -> [Video] {
         guard self != .playlist, videos.count > 1 else { return videos }
+        // The playlist's own order turned around: nothing to compare, only to read backwards.
+        guard self != .reversed else { return Array(videos.reversed()) }
         let arrival = arrivalOrder(of: videos.map(\.id))
         return videos.sorted { left, right in
             switch self {
-            case .playlist:
+            case .playlist, .reversed:
                 break
             case .newest, .oldest:
                 switch (left.publishedAt, right.publishedAt) {
