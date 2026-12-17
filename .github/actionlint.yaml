@@ -1,5 +1,7 @@
-# The release workflow targets the Mac's own runner by label; actionlint needs to be told the
-# label exists. See DEVELOPMENT.md → Releases.
+# The release workflow names runners actionlint has no list for: xcode-27 is GitHub's hosted macOS
+# image carrying Xcode 27, and betteryoutube labels the Mac that can release in its place.
+# See DEVELOPMENT.md → Releases.
 self-hosted-runner:
   labels:
+    - xcode-27
     - betteryoutube

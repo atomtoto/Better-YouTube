@@ -1,18 +1,17 @@
 name: Release
 
-# A tag publishes both platforms from the Mac that holds the signing identities:
+# A tag publishes both platforms, on GitHub's own macOS runner: nothing here needs a Mac of yours
+# switched on.
 #
 #   scripts/release.sh 1.6
 #
 # The tag is the version: it becomes MARKETING_VERSION, and CURRENT_PROJECT_VERSION is a UTC
 # timestamp the run stamps once, so nothing in the project is bumped to release and a failed
 # release is published again by re-running this workflow rather than by tagging a second time.
-# `verify` refuses a tag no Mac build could publish, in seconds and on a hosted runner; the two
+# `verify` refuses a tag no build could publish, in seconds and before a runner is taken; the two
 # builds then stand on their own, so a Mac failure no longer keeps TestFlight from receiving the
-# iPhone/iPad build. scripts/release-macos.sh runs first in practice — it creates the release,
-# which the iOS half needs — and scripts/archive-ios.sh sends the IPA to TestFlight and attaches it
-# to that release. The runner, its keychain and the App Store Connect key are set up once:
-# DEVELOPMENT.md → Releases says what has to be there.
+# iPhone/iPad build. Everything signing needs — the Developer ID certificate, Sparkle's private
+# key, the App Store Connect key — arrives as secrets: DEVELOPMENT.md → Releases lists them.
 
 on:
   push:
@@ -26,7 +25,7 @@ on:
 permissions:
   contents: write
 
-# Two releases at once would fight over the same build folder and appcast commit.
+# Two releases at once would fight over the same appcast commit.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -63,14 +62,18 @@ jobs:
 
   macos:
     needs: verify
-    # The self-hosted runner on the Mac: the Developer ID certificate, the notarytool profile and
-    # Sparkle's private key live in its keychain, and none of them are in secrets.
-    runs-on: [self-hosted, macOS, betteryoutube]
+    # The image carries Xcode 27, which the project builds with; the Mac this used to run on
+    # signed from its own login keychain, and here the same three pieces come from secrets.
+    runs-on: xcode-27
     timeout-minutes: 90
-    # One xcodebuild at a time on that Mac, whichever of the two platforms asks for it.
-    concurrency:
-      group: release-build
-      cancel-in-progress: false
+    env:
+      BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
+      BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
+      BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
+      BY_MAC_CERT_P12: ${{ secrets.BY_MAC_CERT_P12 }}
+      BY_MAC_CERT_PASSWORD: ${{ secrets.BY_MAC_CERT_PASSWORD }}
+      BY_SPARKLE_PRIVATE_KEY: ${{ secrets.BY_SPARKLE_PRIVATE_KEY }}
+      BY_DEVELOPMENT_TEAM: ${{ vars.BY_DEVELOPMENT_TEAM }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,13 +95,16 @@ jobs:
 
   ios:
     needs: verify
-    # Same Mac: automatic signing with the team from Config/Local.xcconfig needs the account Xcode
-    # is signed into, and the export needs the App ID of the App Store Connect record.
-    runs-on: [self-hosted, macOS, betteryoutube]
+    # Automatic signing renews the profile from the App Store Connect key ($BY_DEVELOPMENT_TEAM
+    # names the team, since a runner has no Config/Local.xcconfig), and the export needs the App ID
+    # of the App Store Connect record.
+    runs-on: xcode-27
     timeout-minutes: 90
-    concurrency:
-      group: release-build
-      cancel-in-progress: false
+    env:
+      BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
+      BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
+      BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
+      BY_DEVELOPMENT_TEAM: ${{ vars.BY_DEVELOPMENT_TEAM }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -113,9 +119,6 @@ jobs:
               --version "$BY_VERSION" --build "$BY_BUILD_NUMBER"
       - name: Send the build to TestFlight
         env:
-          BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
-          BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
-          BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
           BY_VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail

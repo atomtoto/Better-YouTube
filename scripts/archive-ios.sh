@@ -14,8 +14,11 @@
 # Signing is the project's own: automatic, with the team from Config/Local.xcconfig, under the
 # App Store record's identifier (BY_DEVICE_BUNDLE_ID). Create the app record in App Store
 # Connect before the first archive, with iCloud and push enabled on its App ID, or there is
-# nothing for the profile to attach to. The archive asks for iCloud outright (BY_ICLOUD=YES): a
-# build shipped without it launches with sync off, and the check below refuses one.
+# nothing for the profile to attach to. A machine Xcode is signed into renews the profile itself;
+# a runner's has no account, so there BY_DEVELOPMENT_TEAM names the team (no Local.xcconfig to
+# read it from) and the App Store Connect key authenticates -allowProvisioningUpdates. The archive
+# asks for iCloud outright (BY_ICLOUD=YES): a build shipped without it launches with sync off, and
+# the check below refuses one.
 #
 # The IPA is exported with manageAppVersionAndBuildNumber off: Xcode otherwise rewrites
 # CFBundleVersion to a number of its own, and the AltStore source would list a build that does
@@ -71,10 +74,26 @@ overrides=()
 [ -z "$requested_version" ] || overrides+=("MARKETING_VERSION=$requested_version")
 [ -z "$requested_build" ] || overrides+=("CURRENT_PROJECT_VERSION=$requested_build")
 
+# A Mac with Xcode signed into an account renews the profile by itself. A runner's has no account,
+# and the App Store Connect key authenticates the same -allowProvisioningUpdates: that key is
+# BY_ASC_KEY_ID and BY_ASC_ISSUER with the .p8 in BY_ASC_KEY_PATH or its text in BY_ASC_KEY_P8.
+BY_DEVELOPMENT_TEAM="${BY_DEVELOPMENT_TEAM:-}"
+[ -z "$BY_DEVELOPMENT_TEAM" ] || overrides+=("DEVELOPMENT_TEAM=$BY_DEVELOPMENT_TEAM")
+if [ -z "${BY_ASC_KEY_PATH:-}" ] && [ -n "${BY_ASC_KEY_ID:-}" ] && [ -n "${BY_ASC_KEY_P8:-}" ]; then
+    BY_ASC_KEY_PATH="$work/AuthKey_$BY_ASC_KEY_ID.p8"
+    (umask 077; printf '%s\n' "$BY_ASC_KEY_P8" > "$BY_ASC_KEY_PATH")
+fi
+auth_flags=()
+if [ -n "${BY_ASC_KEY_PATH:-}" ] && [ -n "${BY_ASC_KEY_ID:-}" ] && [ -n "${BY_ASC_ISSUER:-}" ]; then
+    auth_flags=(-authenticationKeyPath "$BY_ASC_KEY_PATH" -authenticationKeyID "$BY_ASC_KEY_ID" \
+        -authenticationKeyIssuerID "$BY_ASC_ISSUER")
+fi
+
 echo "Archiving…"
 if ! xcodebuild -project "$project" -scheme BetterYouTube -configuration Release \
         -destination 'generic/platform=iOS' -archivePath "$archive" BY_ICLOUD=YES \
-        -allowProvisioningUpdates archive ${overrides[@]+"${overrides[@]}"} > "$work/archive.log" 2>&1; then
+        -allowProvisioningUpdates ${auth_flags[@]+"${auth_flags[@]}"} \
+        archive ${overrides[@]+"${overrides[@]}"} > "$work/archive.log" 2>&1; then
     tail -40 "$work/archive.log" >&2
     echo "Archiving failed. Signing errors name the App ID or container to fix in the developer portal." >&2
     exit 1
@@ -98,9 +117,12 @@ minimum_system="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$plist")
     exit 1
 }
 
-team="$(xcodebuild -project "$project" -scheme BetterYouTube -configuration Release \
-    -sdk iphoneos -showBuildSettings 2>/dev/null | sed -n 's/^ *DEVELOPMENT_TEAM = //p' | head -1)"
-[ -n "$team" ] || { echo "No DEVELOPMENT_TEAM: put your Team ID in Config/Local.xcconfig." >&2; exit 1; }
+team="${BY_DEVELOPMENT_TEAM:-$(xcodebuild -project "$project" -scheme BetterYouTube -configuration Release \
+    -sdk iphoneos -showBuildSettings 2>/dev/null | sed -n 's/^ *DEVELOPMENT_TEAM = //p' | head -1)}"
+[ -n "$team" ] || {
+    echo "No DEVELOPMENT_TEAM: put your Team ID in Config/Local.xcconfig, or in BY_DEVELOPMENT_TEAM." >&2
+    exit 1
+}
 
 # --- Export ---------------------------------------------------------------------------------
 # `app-store-connect` is what Xcode 27 calls the App Store distribution method. The IPA is not

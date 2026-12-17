@@ -19,11 +19,18 @@
 # are refused here rather than published: Sparkle can never accept them.
 #
 # Notarization only happens with a Developer ID Application signature, the only one Apple accepts;
-# with any other certificate the script says so and publishes without it. Store the credentials
-# once, in the profile it reads (BY_NOTARY_PROFILE overrides the name):
+# with any other certificate the script says so and publishes without it. Credentials are either
+# the 'betteryoutube-notary' keychain profile (BY_NOTARY_PROFILE renames it), stored once:
 #
 #   xcrun notarytool store-credentials betteryoutube-notary \
 #       --apple-id <your Apple ID> --team-id <Developer ID team> --password <app-specific password>
+#
+# or an App Store Connect key, which notarizes as well as it uploads: BY_ASC_KEY_ID and
+# BY_ASC_ISSUER with the .p8 in BY_ASC_KEY_PATH, or its text in BY_ASC_KEY_P8. A runner has the
+# key and no keychain to keep a profile in; it also has no identity of yours, so it is given the
+# Developer ID certificate as BY_MAC_CERT_P12 (base64 .p12) with BY_MAC_CERT_PASSWORD, and
+# Sparkle's private key in BY_SPARKLE_PRIVATE_KEY or BY_SPARKLE_KEY_FILE. A Mac that holds all
+# three in its login keychain sets none of them.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -113,6 +120,29 @@ entitlements_source="$root/BetterYouTube/$(printf '%s\n' "$settings" | sed -n 's
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")"
 
 identity="${BY_MAC_SIGN_IDENTITY:-}"
+
+# A runner has no keychain of yours to sign from: the Developer ID certificate arrives base64'd in
+# BY_MAC_CERT_P12, with whatever BY_MAC_CERT_PASSWORD unlocks it, goes into a keychain of this run's
+# own — one codesign can read without asking — and is deleted on the way out. A Mac that holds the
+# identity in its login keychain sets neither and never comes here.
+if [ -n "${BY_MAC_CERT_P12:-}" ]; then
+    password="${BY_MAC_CERT_PASSWORD:-}"
+    [ -n "$password" ] || { echo "BY_MAC_CERT_P12 needs BY_MAC_CERT_PASSWORD." >&2; exit 1; }
+    keychain="$work/signing.keychain-db"
+    security create-keychain -p "$password" "$keychain"
+    trap 'security delete-keychain "$keychain" 2> /dev/null || true' EXIT
+    security set-keychain-settings -lut 21600 "$keychain"
+    python3 -c 'import base64, sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))' \
+        <<< "${BY_MAC_CERT_P12}" > "$work/identity.p12"
+    security import "$work/identity.p12" -k "$keychain" -P "$password" \
+        -T /usr/bin/codesign -T /usr/bin/security
+    rm -f "$work/identity.p12"
+    # Both keychains stay searchable: Sparkle's tools are fetched and run from a plain directory,
+    # and Xcode looks for signing material in the login keychain it finds.
+    security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+    security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+fi
+
 if [ -z "$identity" ]; then
     identities="$(security find-identity -v -p codesigning | sed -n 's/^ *[0-9]*) [0-9A-F]* "\(.*\)"$/\1/p')"
     for prefix in "Developer ID Application" "Apple Distribution" "Apple Development"; do
@@ -198,10 +228,21 @@ ditto -c -k --keepParent "$app" "$zip"
 
 if "$notarize"; then
     echo "Submitting to Apple for notarization; this takes a few minutes…"
+    # An App Store Connect key notarizes as well as it uploads, which is what a runner has:
+    # BY_ASC_KEY_ID and BY_ASC_ISSUER with the .p8 itself, in BY_ASC_KEY_PATH or BY_ASC_KEY_P8.
+    if [ -z "${BY_ASC_KEY_PATH:-}" ] && [ -n "${BY_ASC_KEY_ID:-}" ] && [ -n "${BY_ASC_KEY_P8:-}" ]; then
+        BY_ASC_KEY_PATH="$work/AuthKey_$BY_ASC_KEY_ID.p8"
+        (umask 077; printf '%s\n' "$BY_ASC_KEY_P8" > "$BY_ASC_KEY_PATH")
+    fi
+    notary_auth=(--keychain-profile "$notary_profile")
+    if [ -n "${BY_ASC_KEY_PATH:-}" ] && [ -n "${BY_ASC_KEY_ID:-}" ] && [ -n "${BY_ASC_ISSUER:-}" ]; then
+        notary_auth=(--key "$BY_ASC_KEY_PATH" --key-id "$BY_ASC_KEY_ID" --issuer "$BY_ASC_ISSUER")
+    fi
     submission="$work/notarization.log"
-    if ! xcrun notarytool submit "$zip" --keychain-profile "$notary_profile" --wait > "$submission" 2>&1; then
+    if ! xcrun notarytool submit "$zip" "${notary_auth[@]}" --wait > "$submission" 2>&1; then
         tail -20 "$submission" >&2
-        echo "Notarizing needs credentials in the '$notary_profile' profile:" >&2
+        echo "Notarizing needs credentials: the '$notary_profile' keychain profile, or an App Store" >&2
+        echo "Connect key in BY_ASC_KEY_ID, BY_ASC_ISSUER and BY_ASC_KEY_PATH (or BY_ASC_KEY_P8)." >&2
         echo "  xcrun notarytool store-credentials $notary_profile --apple-id … --team-id … --password …" >&2
         exit 1
     fi
@@ -209,7 +250,7 @@ if "$notarize"; then
         tail -5 "$submission" >&2
         submission_id="$(sed -n 's/^ *id: //p' "$submission" | head -1)"
         if [ -n "$submission_id" ]; then
-            xcrun notarytool log "$submission_id" --keychain-profile "$notary_profile" 2>&1 | tail -40 >&2
+            xcrun notarytool log "$submission_id" "${notary_auth[@]}" 2>&1 | tail -40 >&2
         fi
         echo "Apple did not accept the app for notarization." >&2
         exit 1
@@ -243,7 +284,15 @@ if [ ! -x "$tools/bin/sign_update" ]; then
         -o "$work/Sparkle.zip"
     unzip -q "$work/Sparkle.zip" -d "$tools"
 fi
-signed="$("$tools/bin/sign_update" "$zip")"   # sparkle:edSignature="…" length="…"
+# Sparkle's key lives in the login keychain when a Mac signs, and in BY_SPARKLE_PRIVATE_KEY when a
+# runner does: sign_update reads a key file just as well, so nothing has to be in a keychain there.
+key_flags=()
+if [ -z "${BY_SPARKLE_KEY_FILE:-}" ] && [ -n "${BY_SPARKLE_PRIVATE_KEY:-}" ]; then
+    BY_SPARKLE_KEY_FILE="$work/sparkle.key"
+    (umask 077; printf '%s\n' "$BY_SPARKLE_PRIVATE_KEY" > "$BY_SPARKLE_KEY_FILE")
+fi
+[ -z "${BY_SPARKLE_KEY_FILE:-}" ] || key_flags=(--ed-key-file "$BY_SPARKLE_KEY_FILE")
+signed="$("$tools/bin/sign_update" ${key_flags[@]+"${key_flags[@]}"} "$zip")"   # sparkle:edSignature="…" length="…"
 signature="$(printf '%s\n' "$signed" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')"
 length="$(printf '%s\n' "$signed" | sed -n 's/.*length="\([0-9]*\)".*/\1/p')"
 [ -n "$signature" ] && [ -n "$length" ] || { echo "sign_update failed: $signed" >&2; exit 1; }

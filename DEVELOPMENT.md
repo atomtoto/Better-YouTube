@@ -127,9 +127,9 @@ Every Mac variant keeps the App Sandbox entitlements.
   3. `ios` — `scripts/archive-ios.sh --version 1.6 --build <timestamp>` archives and exports
      `Better.YouTube-1.6.ipa`, uploads it to App Store Connect with `altool`, and attaches the same
      file to that release. The build then appears in TestFlight on its own.
-  The last two both run on the Mac's own runner and take turns there (`concurrency:
-  release-build`: one `xcodebuild` at a time), but neither waits for the other: a Mac failure must
-  not lose a build Apple already has.
+  The last two each take a GitHub-hosted `xcode-27` runner of their own (macOS 27 with Xcode 27.3,
+  free on a public repository) and neither waits for the other: a Mac failure must not lose a build
+  Apple already has. Nothing here needs a Mac of yours switched on.
 - TestFlight here means **internal testers**: the App Store Connect users with access to the app
   (100 at most) receive every processed build, with no Beta App Review and no public link.
   `ITSAppUsesNonExemptEncryption` in `Info.plist` already answers export compliance, so nothing is
@@ -144,22 +144,29 @@ Every Mac variant keeps the App Sandbox entitlements.
   second tag is never the answer to a failure. Re-running the workflow publishes the same version
   with a build number Apple has not seen; only a change in what the app ships asks for a new
   version.
-- One-time setup, outside the repo:
-  1. A self-hosted runner on the Mac: *Settings → Actions → Runners → New self-hosted runner*
-     prints the `config.sh` command; add the label the workflow asks for
-     (`./config.sh --labels betteryoutube …`), then `./svc.sh install && ./svc.sh start`.
-  2. That Mac holds the Developer ID certificate, Sparkle's private key, and Xcode signed into the
-     developer account (automatic signing with `-allowProvisioningUpdates`). Keep it awake and its
-     login keychain unlocked, or signing and notarization fail. The notarization profile is
-     missing on a Mac that only ever released with `--no-notarize`; create it from the same App
-     Store Connect key, `xcrun notarytool store-credentials betteryoutube-notary --key
-     AuthKey_<id>.p8 --key-id <id> --issuer <uuid>` (`--help` has the Apple-ID variant).
-  3. The App Store Connect key, as repository secrets: `BY_ASC_KEY_ID`, `BY_ASC_ISSUER` and
-     `BY_ASC_KEY_P8` (`gh secret set BY_ASC_KEY_P8 < AuthKey_<id>.p8`, a key with the *App
-     Manager* role).
-- The runner is registered to this repository alone, and `release.yml` only runs on tags, which
-  take write access to push. No other workflow of a public repository belongs on it: pull requests
-  from forks would run there.
+- One-time setup, all outside the repo, as repository secrets (`gh secret set <name>`, or
+  *Settings → Secrets and variables → Actions*):
+  1. `BY_MAC_CERT_P12` — the Developer ID Application certificate **with its private key**, as a
+     .p12, base64'd (`base64 -i DeveloperIDApplication.p12 | pbcopy`), and `BY_MAC_CERT_PASSWORD`
+     to unlock it. The same certificate at every release: Sparkle checks a new version against the
+     installed app's designated requirement.
+  2. `BY_SPARKLE_PRIVATE_KEY` — Sparkle's EdDSA private key: `generate_keys -x sparkle.key` writes
+     that file, and `sign_update --ed-key-file` reads it, so no keychain is needed. Lose it and
+     installed copies stop receiving updates; `generate_keys -p` prints the public half
+     `Info-macOS.plist` carries as `SUPublicEDKey`.
+  3. `BY_ASC_KEY_ID`, `BY_ASC_ISSUER` and `BY_ASC_KEY_P8` — one App Store Connect key with the
+     *App Manager* role (`gh secret set BY_ASC_KEY_P8 < AuthKey_<id>.p8`). It authenticates the
+     iOS archive's automatic signing, uploads the IPA, and notarizes the Mac app: no `notarytool`
+     profile to store anywhere.
+  4. The variable `BY_DEVELOPMENT_TEAM` (*Settings → Secrets and variables → Actions → Variables*):
+     the team ID a developer's `Config/Local.xcconfig` holds, which a runner has no file for.
+- A Mac of your own still releases, either by hand (`scripts/release-macos.sh 1.6` after
+  `scripts/archive-ios.sh`) or as the runner: `runs-on: xcode-27` becomes
+  `[self-hosted, macOS, betteryoutube]`, and that Mac's login keychain supplies the certificate,
+  Sparkle's key and the notarization profile instead of the secrets above. Both scripts take
+  either arrangement.
+- `release.yml` only runs on tags, which take write access to push; no other workflow belongs on a
+  self-hosted runner of a public repository, where pull requests from forks would run.
 
 ## iCloud sync
 
@@ -275,7 +282,8 @@ French localization export sequentially after the portable extension and resolve
 GitHub Actions runs the portable checks on Linux for pushes and pull requests to `main`.
 
 The previous hosted macOS workflow was removed after its Swift compiler crashed on
-`HomeView.swift`. Swift compilation, tests and localization checks run locally with Xcode 27+.
+`HomeView.swift`; the hosted images now carry the Xcode 27 that `release.yml` builds with, but
+Swift compilation, tests and localization checks still run locally before a push.
 
 ## License
 
