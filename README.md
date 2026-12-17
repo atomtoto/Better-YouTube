@@ -115,10 +115,11 @@ localization check (which uses Xcode to extract strings). Live download tests re
 GitHub Actions runs `scripts/check-all.sh --portable` on Linux for pushes and pull requests to
 `main`, covering the extension and resolver.
 
-`scripts/build-demo-catalog.py` rebuilds the demo catalogue. `scripts/release-macos.sh <version>`
-publishes a Mac release the installed copies can update themselves from.
-`scripts/release-altstore.sh <version>` publishes an iPhone and iPad build through AltStore PAL,
-and `scripts/capture-altstore-screenshots.sh` refreshes the screenshots its store page shows.
+`scripts/build-demo-catalog.py` rebuilds the demo catalogue. `scripts/release.sh <version>` tags
+and publishes both platforms: a Mac release the installed copies can update themselves from, and an
+iPhone and iPad build through AltStore PAL, which `scripts/release-altstore.sh <version>` finishes
+hosting once Apple has notarized it. `scripts/capture-altstore-screenshots.sh` refreshes the
+screenshots its store page shows.
 
 Conventions, design decisions and on-device checks are in [DEVELOPMENT.md](DEVELOPMENT.md).
 

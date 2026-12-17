@@ -1,17 +1,27 @@
 name: Release
 
-# Pushing a tag publishes both platforms from the Mac that holds the signing identities:
+# A tag publishes both platforms from the Mac that holds the signing identities:
 #
-#   git tag v1.5 && git push origin v1.5
+#   scripts/release.sh 1.6
 #
-# scripts/release-macos.sh runs first and creates the release; scripts/archive-ios.sh then builds
-# the iPhone/iPad app, sends it to TestFlight for internal testers and attaches the same IPA to
-# that release. The runner, its keychain and the App Store Connect key are set up once:
+# The tag is the version: it becomes MARKETING_VERSION, and CURRENT_PROJECT_VERSION is a UTC
+# timestamp the run stamps once, so nothing in the project is bumped to release and a failed
+# release is published again by re-running this workflow rather than by tagging a second time.
+# `verify` refuses a tag no Mac build could publish, in seconds and on a hosted runner; the two
+# builds then stand on their own, so a Mac failure no longer keeps TestFlight from receiving the
+# iPhone/iPad build. scripts/release-macos.sh runs first in practice — it creates the release,
+# which the iOS half needs — and scripts/archive-ios.sh sends the IPA to TestFlight and attaches it
+# to that release. The runner, its keychain and the App Store Connect key are set up once:
 # DEVELOPMENT.md → Releases says what has to be there.
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish again, without the v. Its tag has to be on main'
+        required: true
 
 permissions:
   contents: write
@@ -22,53 +32,94 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Read the version and stamp the build number
+        id: version
+        env:
+          # Empty when a tag pushed this run, set when it is replayed from the Actions tab. Passed
+          # through the environment, so what a user types is a value and not a line of shell.
+          requested: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          version="${requested:-}"
+          [ -n "$version" ] || version="${GITHUB_REF_NAME#v}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Apple refuses a build number it already has, and Sparkle only offers a build newer than
+          # the installed one: a timestamp grows with every run, which a re-run needs.
+          echo "build=$(date -u '+%Y%m%d%H%M')" >> "$GITHUB_OUTPUT"
+      - name: Check the tag can be published
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/verify-release.sh "${{ steps.version.outputs.version }}"
+
   macos:
+    needs: verify
     # The self-hosted runner on the Mac: the Developer ID certificate, the notarytool profile and
     # Sparkle's private key live in its keychain, and none of them are in secrets.
     runs-on: [self-hosted, macOS, betteryoutube]
     timeout-minutes: 90
+    # One xcodebuild at a time on that Mac, whichever of the two platforms asks for it.
+    concurrency:
+      group: release-build
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: v${{ needs.verify.outputs.version }}
           fetch-depth: 0
       - name: Build, notarize and publish the Mac release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BY_VERSION: ${{ needs.verify.outputs.version }}
+          BY_BUILD_NUMBER: ${{ needs.verify.outputs.build }}
         run: |
           set -euo pipefail
-          tag="$GITHUB_REF_NAME"
-          # The script adds the appcast entry with a commit on main, so it runs from there: the
-          # tag has to be the commit main points at.
-          [ "$(git rev-parse "refs/tags/$tag^{commit}")" = "$(git rev-parse HEAD)" ] || {
-              echo "$tag is not the tip of main. Tag the commit you are releasing." >&2
-              exit 1
-          }
-          # Creates the release when it doesn't exist, uploads Better.YouTube-macOS.zip, staples
-          # the notarization ticket and pushes the appcast entry.
-          scripts/release-macos.sh "${tag#v}"
+          # The script adds the appcast entry with a commit on main, so it needs a branch to
+          # commit on: the tag's commit is the tip of main, which verify checked.
+          git checkout -B main
+          git config user.email > /dev/null || git config user.email "release@betteryoutube.invalid"
+          git config user.name > /dev/null || git config user.name "Better YouTube"
+          scripts/release-macos.sh "$BY_VERSION"
 
   ios:
-    needs: macos
+    needs: verify
     # Same Mac: automatic signing with the team from Config/Local.xcconfig needs the account Xcode
     # is signed into, and the export needs the App ID of the App Store Connect record.
     runs-on: [self-hosted, macOS, betteryoutube]
     timeout-minutes: 90
+    concurrency:
+      group: release-build
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.verify.outputs.version }}
       - name: Archive and export the IPA
+        env:
+          BY_VERSION: ${{ needs.verify.outputs.version }}
+          BY_BUILD_NUMBER: ${{ needs.verify.outputs.build }}
         run: |
           set -euo pipefail
-          scripts/archive-ios.sh --output "$RUNNER_TEMP/ios"
+          scripts/archive-ios.sh --output "$RUNNER_TEMP/ios" \
+              --version "$BY_VERSION" --build "$BY_BUILD_NUMBER"
       - name: Send the build to TestFlight
         env:
           BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
           BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
           BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
+          BY_VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          ipa="$RUNNER_TEMP/ios/Better.YouTube-$version.ipa"
+          ipa="$RUNNER_TEMP/ios/Better.YouTube-$BY_VERSION.ipa"
           [ -f "$ipa" ] || { echo "No IPA at $ipa." >&2; exit 1; }
           [ -n "${BY_ASC_KEY_ID:-}" ] && [ -n "${BY_ASC_ISSUER:-}" ] && [ -n "${BY_ASC_KEY_P8:-}" ] || {
               echo "Set BY_ASC_KEY_ID, BY_ASC_ISSUER and BY_ASC_KEY_P8 in the repository secrets." >&2
@@ -86,17 +137,21 @@ jobs:
       - name: Attach the IPA to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BY_VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
-          ipa="$RUNNER_TEMP/ios/Better.YouTube-$version.ipa"
-          # The Mac job created the release a few minutes ago; --clobber keeps a re-run of a
-          # failed job from failing on the asset it already uploaded.
-          gh release upload "v$version" "$ipa" --clobber
+          tag="v$BY_VERSION"
+          ipa="$RUNNER_TEMP/ios/Better.YouTube-$BY_VERSION.ipa"
+          # The Mac job created the release a few minutes ago. On its own, this half creates it:
+          # the two are independent, and a Mac failure must not lose a build Apple already has.
+          gh release view "$tag" > /dev/null 2>&1 \
+              || gh release create "$tag" --title "$tag" --generate-notes
+          # --clobber keeps a re-run of a failed job from failing on the asset it already uploaded.
+          gh release upload "$tag" "$ipa" --clobber
           {
-              echo "### v$version"
+              echo "### v$BY_VERSION"
               echo
               echo "- Mac: \`Better.YouTube-macOS.zip\`, notarized and in the Sparkle appcast"
               echo "- iPhone/iPad: \`$(basename "$ipa")\`, sent to TestFlight for internal testers"
-              echo "- https://github.com/$GITHUB_REPOSITORY/releases/tag/v$version"
+              echo "- https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
           } >> "$GITHUB_STEP_SUMMARY"

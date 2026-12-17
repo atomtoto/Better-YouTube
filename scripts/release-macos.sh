@@ -3,12 +3,14 @@
 # archive to the GitHub release, and adds the release to the appcast installed copies read
 # (docs/appcast.xml, served at https://atomtoto.github.io/Better-YouTube/appcast.xml).
 #
-#   scripts/release-macos.sh 1.4                  # publish v1.4
-#   scripts/release-macos.sh 1.4 --dry-run        # everything but the upload and the push
-#   scripts/release-macos.sh 1.4 --no-notarize    # skip notarization
+#   scripts/release-macos.sh 1.6                  # publish v1.6
+#   scripts/release-macos.sh 1.6 --dry-run        # everything but the upload and the push
+#   scripts/release-macos.sh 1.6 --no-notarize    # skip notarization
 #
-# Set MARKETING_VERSION and CURRENT_PROJECT_VERSION to 1.4 first, and the release notes on GitHub
-# afterwards (the script creates the release with generated notes when it doesn't exist).
+# The version is the one given here, which is the tag being released: it overrides
+# MARKETING_VERSION, and CURRENT_PROJECT_VERSION becomes BY_BUILD_NUMBER, or a UTC timestamp when
+# that is unset. Nothing in the project has to be bumped first, and the release notes are edited on
+# GitHub afterwards (the script creates the release with generated notes when it doesn't exist).
 #
 # Sparkle only installs a new version that satisfies the installed one's code signing requirement,
 # so every release must be signed by the same certificate as the last. The identity comes from
@@ -69,15 +71,21 @@ work="$root/build/macos-$version"
 rm -rf "$work"
 mkdir -p "$work"
 
+# What Sparkle compares installed copies against, so it has to grow with every release; a timestamp
+# does, and stays clear of the version readers see. The workflow hands the same number to both
+# platforms, a local run stamps its own.
+build="${BY_BUILD_NUMBER:-$(date -u '+%Y%m%d%H%M')}"
+
 # --- Build ---------------------------------------------------------------------------------
 # Signing is done below, by hand: Xcode's automatic signing wants a Mac provisioning profile,
 # which the team this project builds with doesn't have — and without one, iCloud and push have no
 # entitlements to go with them. The published app has always run without iCloud sync (it reads
 # what it was signed with and hides it), so the release is built that way on purpose.
-echo "Building ${version}…"
+echo "Building ${version} (${build})…"
 if ! xcodebuild -project "$project" -scheme BetterYouTube -configuration Release BY_ICLOUD=NO \
         -destination 'generic/platform=macOS' -derivedDataPath "$work/DerivedData" \
-        build CODE_SIGNING_ALLOWED=NO > "$work/build.log" 2>&1; then
+        build CODE_SIGNING_ALLOWED=NO \
+        MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" > "$work/build.log" 2>&1; then
     tail -40 "$work/build.log" >&2
     exit 1
 fi
@@ -89,7 +97,11 @@ built_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 
 built_build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
 minimum_system="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")"
 if [ "$built_version" != "$version" ]; then
-    echo "The project builds $built_version, not $version: bump MARKETING_VERSION first." >&2
+    echo "The build carries $built_version and asks for $version: it ignored the version it was given." >&2
+    exit 1
+fi
+if [ "$built_build" != "$build" ]; then
+    echo "The build carries $built_build and asks for $build: it ignored the build number it was given." >&2
     exit 1
 fi
 

@@ -95,8 +95,9 @@ Every Mac variant keeps the App Sandbox entitlements.
   3. An App Store Connect API key, in `BY_ASC_KEY_ID` and `BY_ASC_ISSUER` for the upload.
 - Releases: `scripts/release-altstore.sh <version>` archives and uploads; once Apple has
   notarized it, `scripts/release-altstore.sh <version> --adp-id <ADP ID>` hosts the package and
-  commits the new source. The build number must be new for every upload Apple receives, so bump
-  `CURRENT_PROJECT_VERSION` as well as `MARKETING_VERSION`.
+  commits the new source. The build number must be new for every upload Apple receives, and this
+  path uploads the project's own `CURRENT_PROJECT_VERSION`: bump it before a second upload of the
+  same version. The tagged release needs none of that — the workflow stamps a timestamp.
 - `scripts/capture-altstore-screenshots.sh` re-captures the store screenshots from the demo
   (English, no account) on a shut-down iPhone Pro Max and 13-inch iPad Pro, one at a time, and
   writes their sizes back into the source. Only what the app opens by itself can be captured —
@@ -107,28 +108,42 @@ Every Mac variant keeps the App Sandbox entitlements.
 
 ## Releases
 
-- One tag publishes both platforms: bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`
-  together (TestFlight refuses a build number Apple already has), commit, then
-  `git tag v1.5 && git push origin v1.5`. The tag has to be the commit `main` points at, because
-  the Mac half commits the appcast entry on `main`.
-- `.github/workflows/release.yml` runs on the self-hosted runner, in two jobs:
-  1. `scripts/release-macos.sh 1.5` — builds, signs, notarizes, creates the GitHub release and
-     uploads `Better.YouTube-macOS.zip`, then commits and pushes the appcast entry.
-  2. `scripts/archive-ios.sh` — archives and exports `Better.YouTube-1.5.ipa`, uploads it to App
-     Store Connect with `altool`, and attaches the same file to that release. The build then
-     appears in TestFlight on its own.
+- `scripts/release.sh 1.6` is the whole release: it settles the project's version, commits it,
+  tags that commit `v1.6`, pushes both, and follows the workflow. It refuses a dirty tree, a `main`
+  that is not what `origin` has, a tag that exists already, and a last `Checks` run that did not
+  pass.
+- The tag is the version. `verify` reads `1.6` out of `v1.6` and stamps `CURRENT_PROJECT_VERSION`
+  as a UTC timestamp shared by both platforms; what `release.sh` commits is only what a local build
+  reports. Nothing is bumped to release, and a failed release is published again by re-running the
+  workflow (its *Re-run failed jobs*, or `gh workflow run release.yml -f version=1.6`), which
+  stamps a build number Apple has not seen.
+- `.github/workflows/release.yml`, in three jobs:
+  1. `verify`, on a hosted Ubuntu runner: `scripts/verify-release.sh` refuses a version that is not
+     a dotted number, a tag that is not the tip of `main` (the Mac half commits the appcast entry
+     on `main`), a release that exists, or a version already in the appcast — in seconds, rather
+     than after an archive.
+  2. `macos` — `scripts/release-macos.sh 1.6` builds, signs, notarizes, creates the GitHub release
+     and uploads `Better.YouTube-macOS.zip`, then commits and pushes the appcast entry.
+  3. `ios` — `scripts/archive-ios.sh --version 1.6 --build <timestamp>` archives and exports
+     `Better.YouTube-1.6.ipa`, uploads it to App Store Connect with `altool`, and attaches the same
+     file to that release. The build then appears in TestFlight on its own.
+  The last two both run on the Mac's own runner and take turns there (`concurrency:
+  release-build`: one `xcodebuild` at a time), but neither waits for the other: a Mac failure must
+  not lose a build Apple already has.
 - TestFlight here means **internal testers**: the App Store Connect users with access to the app
   (100 at most) receive every processed build, with no Beta App Review and no public link.
   `ITSAppUsesNonExemptEncryption` in `Info.plist` already answers export compliance, so nothing is
   left to click after the upload.
 - The build the workflow uploads is also the one Apple notarizes for AltStore PAL: don't run
-  `scripts/release-altstore.sh 1.5` afterwards (it would upload a second time and Apple would
-  refuse the same build number). Submit the version for notarization, then run
+  `scripts/release-altstore.sh 1.5` afterwards — it archives with the project's own build number
+  and would upload a second build of 1.5, where the package AltStore hands out has to be the one
+  TestFlight received. Submit the version for notarization, then run
   `scripts/release-altstore.sh 1.5 --adp-id <ADP ID>`, which only hosts the package and rewrites
   the source.
-- A version is published once: re-running the workflow stops where the release already exists, and
-  Apple refuses a build number it already has. Fix what failed, bump the build number, and tag
-  again.
+- A version is published once, a run is not: `verify` refuses a version that is already out, so a
+  second tag is never the answer to a failure. Re-running the workflow publishes the same version
+  with a build number Apple has not seen; only a change in what the app ships asks for a new
+  version.
 - One-time setup, outside the repo:
   1. A self-hosted runner on the Mac: *Settings → Actions → Runners → New self-hosted runner*
      prints the `config.sh` command; add the label the workflow asks for

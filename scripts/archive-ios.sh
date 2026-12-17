@@ -3,8 +3,13 @@
 # notarizes, and so the only one AltStore PAL can distribute. The notarized build comes back as
 # an Alternative Distribution Package (ADP), which scripts/release-altstore.sh hosts and lists.
 #
-#   scripts/archive-ios.sh                          # into build/ios
-#   scripts/archive-ios.sh --output build/ios-1.5   # somewhere else
+#   scripts/archive-ios.sh                          # into build/ios, the project's version
+#   scripts/archive-ios.sh --output build/ios-1.6   # somewhere else
+#   scripts/archive-ios.sh --version 1.6 --build 202612171634
+#
+# --version and --build override MARKETING_VERSION and CURRENT_PROJECT_VERSION for this archive
+# alone, which is how the release workflow stamps a version it reads from the tag; without them
+# the project's own values are used.
 #
 # Signing is the project's own: automatic, with the team from Config/Local.xcconfig, under the
 # App Store record's identifier (BY_DEVICE_BUNDLE_ID). Create the app record in App Store
@@ -14,25 +19,32 @@
 #
 # The IPA is exported with manageAppVersionAndBuildNumber off: Xcode otherwise rewrites
 # CFBundleVersion to a number of its own, and the AltStore source would list a build that does
-# not exist. Bump MARKETING_VERSION and CURRENT_PROJECT_VERSION in the project instead.
+# not exist. The version and build it was asked for are checked against the export below, so a
+# rewritten number fails here instead of on Apple's side.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 project="$root/BetterYouTube/BetterYouTube.xcodeproj"
 output=""
+requested_version=""
+requested_build=""
 
 usage() {
-    echo "Usage: scripts/archive-ios.sh [--output <directory>]" >&2
+    echo "Usage: scripts/archive-ios.sh [--output <directory>] [--version <version>] [--build <build>]" >&2
 }
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --output)
+        --output|--version|--build)
             if [ $# -lt 2 ] || [ "${2#--}" != "$2" ]; then
                 usage
                 exit 2
             fi
-            output="$2"
+            case "$1" in
+                --output) output="$2" ;;
+                --version) requested_version="$2" ;;
+                --build) requested_build="$2" ;;
+            esac
             shift 2
             ;;
         *)
@@ -53,10 +65,16 @@ rm -rf "$work"
 mkdir -p "$work"
 archive="$work/BetterYouTube.xcarchive"
 
+# Command-line settings reach every target and beat the project's own, which is what carries the
+# release's version into the Watch app and the extension too. Empty unless asked for.
+overrides=()
+[ -z "$requested_version" ] || overrides+=("MARKETING_VERSION=$requested_version")
+[ -z "$requested_build" ] || overrides+=("CURRENT_PROJECT_VERSION=$requested_build")
+
 echo "Archiving…"
 if ! xcodebuild -project "$project" -scheme BetterYouTube -configuration Release \
         -destination 'generic/platform=iOS' -archivePath "$archive" BY_ICLOUD=YES \
-        -allowProvisioningUpdates archive > "$work/archive.log" 2>&1; then
+        -allowProvisioningUpdates archive ${overrides[@]+"${overrides[@]}"} > "$work/archive.log" 2>&1; then
     tail -40 "$work/archive.log" >&2
     echo "Archiving failed. Signing errors name the App ID or container to fix in the developer portal." >&2
     exit 1
@@ -70,6 +88,15 @@ bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")"
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
 build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
 minimum_system="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$plist")"
+
+[ -z "$requested_version" ] || [ "$version" = "$requested_version" ] || {
+    echo "The archive carries $version, not $requested_version: it ignored the version it was given." >&2
+    exit 1
+}
+[ -z "$requested_build" ] || [ "$build" = "$requested_build" ] || {
+    echo "The archive carries $build, not $requested_build: it ignored the build number it was given." >&2
+    exit 1
+}
 
 team="$(xcodebuild -project "$project" -scheme BetterYouTube -configuration Release \
     -sdk iphoneos -showBuildSettings 2>/dev/null | sed -n 's/^ *DEVELOPMENT_TEAM = //p' | head -1)"
