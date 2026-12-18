@@ -96,6 +96,7 @@ struct RootTabView: View {
         } message: {
             Text(router.linkError ?? "")
         }
+        .audioExtractionAlert()
         .onChange(of: router.pendingVideoId, initial: true) { _, videoId in
             guard let videoId else { return }
             router.pendingVideoId = nil

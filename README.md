@@ -93,6 +93,9 @@ By default, videos are downloaded and assembled **on the device** with
 *Settings → Downloads* at your own server: [`resolver/`](resolver/README.md) is a small yt-dlp
 resolver to run at home with `docker compose up -d`.
 
+Hold a downloaded video and choose **Extract Audio** to keep its sound as an `.m4a` beside it —
+the same file the Files app shows, ready to share or to play in any music player.
+
 ## Limits
 
 - **The public API has no Watch Later, history, home feed or related videos.** The optional

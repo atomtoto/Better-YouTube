@@ -523,6 +523,10 @@ struct VideoMenuItems: View {
 
         DownloadMenuButton(video: video, store: downloads, manager: downloadManager)
 
+        if downloads.isDownloaded(video.id) {
+            DownloadAudioMenuItems(videoId: video.id, extraction: .shared)
+        }
+
         if let url = video.watchURL {
             ShareLink(item: url) {
                 Label("Share", systemImage: "square.and.arrow.up")

@@ -377,6 +377,66 @@ struct DownloadMenuButton: View {
     }
 }
 
+/// The audio of a downloaded video, as the menu entries that make it and then offer it.
+///
+/// Only ever built for a video that is on the device: a stream has no file to take a sound out of.
+/// The file itself is asked of the disk, so what the menu says survives a relaunch, the extraction
+/// being closed, and a file deleted from the Files app behind the app's back.
+struct DownloadAudioMenuItems: View {
+    let videoId: String
+    /// Handed in rather than read from the environment, for the same reason `DownloadMenuButton`
+    /// has its store handed in: this is built inside a menu, which is a presentation of its own.
+    @ObservedObject var extraction: AudioExtraction
+
+    var body: some View {
+        if let file = DownloadedAudio.existingFile(for: videoId) {
+            ShareLink(item: file) {
+                Label("Share Audio File", systemImage: "square.and.arrow.up")
+            }
+            Button(role: .destructive) {
+                extraction.remove(videoId)
+            } label: {
+                Label("Delete Audio File", systemImage: "trash")
+            }
+        } else if extraction.isExtracting(videoId) {
+            Button {} label: {
+                Label("Extracting Audio…", systemImage: "waveform")
+            }
+            .disabled(true)
+        } else {
+            Button {
+                extraction.extract(videoId)
+            } label: {
+                Label("Extract Audio", systemImage: "waveform")
+            }
+        }
+    }
+}
+
+/// The last extraction that went wrong.
+///
+/// Attached once, at the root of the app, because an extraction is started from a menu that lives
+/// wherever a downloaded video does — and an alert in each of those menus would be the same alert
+/// written out again, at the risk of two of them presenting at once.
+struct AudioExtractionAlert: ViewModifier {
+    @ObservedObject private var extraction = AudioExtraction.shared
+
+    func body(content: Content) -> some View {
+        content.alert("Audio Extraction", isPresented: Binding(
+            get: { extraction.errorMessage != nil },
+            set: { if !$0 { extraction.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { extraction.errorMessage = nil }
+        } message: {
+            Text(extraction.errorMessage ?? "")
+        }
+    }
+}
+
+extension View {
+    func audioExtractionAlert() -> some View { modifier(AudioExtractionAlert()) }
+}
+
 /// The small mark on a card's artwork saying this one is on the device.
 ///
 /// Deliberately the same glyph in the same corner everywhere, because its whole job is to be
