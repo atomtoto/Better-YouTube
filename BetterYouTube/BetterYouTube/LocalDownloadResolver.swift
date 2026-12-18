@@ -180,9 +180,25 @@ struct LocalMediaCandidate: Sendable {
 
 /// Runs only on completed local files. No FFmpeg, subprocess, or server is involved.
 enum DownloadMediaAssembler {
+    /// A downloaded track, timed by what it holds rather than by what its header claims.
+    ///
+    /// The two files YouTube hands out carry no duration of their own: an adaptive stream arrives
+    /// as an init segment with an empty movie header followed by fragments, and nothing in it says
+    /// how long the video is. Asked for a track's time range without being told to measure it,
+    /// AVFoundation answers with an estimate worked out from the byte count, and on these streams
+    /// that estimate lands around twice the truth. The guess is not harmless, because it is what
+    /// decides how much is inserted into the composition: ask for twice the media that exists and
+    /// AVFoundation keeps the request, inserting the real samples and leaving the rest of the range
+    /// as an empty edit. The export then writes a file that plays its true length and holds a black
+    /// screen for as long again — a video of double the duration with a blank tail. Precise timing
+    /// makes the asset read the fragments before answering, so the ranges are the real ones.
+    private static func measured(_ url: URL) -> AVURLAsset {
+        AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    }
+
     static func merge(video: URL, audio: URL, output: URL) async throws {
-        let videoAsset = AVURLAsset(url: video)
-        let audioAsset = AVURLAsset(url: audio)
+        let videoAsset = measured(video)
+        let audioAsset = measured(audio)
         guard let videoTrack = try await videoAsset.loadTracks(withMediaType: .video).first,
               let audioTrack = try await audioAsset.loadTracks(withMediaType: .audio).first else {
             throw DownloadError.service(String(localized: "The downloaded files are missing a video or audio track."))
@@ -202,6 +218,9 @@ enum DownloadMediaAssembler {
         guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough) else {
             throw DownloadError.service(String(localized: "Couldn't assemble the downloaded video."))
         }
+        // The composition is now as long as the media in it, and the export is told to end where
+        // that does: a range never longer than the samples cannot turn into a gap at the end.
+        export.timeRange = CMTimeRange(start: .zero, duration: duration)
         try Task.checkCancellation()
         // The async export follows the task: cancelling the download cancels the export with it.
         try await export.export(to: output, as: .mp4)

@@ -79,6 +79,29 @@ struct LocalDownloadSelectionTests {
     }
 }
 
+struct LocalDownloadAssemblyTests {
+    /// A joining of two tracks lasts as long as the shorter of them, and no longer.
+    ///
+    /// The failure this catches is the one that produced a video of double its length with a black
+    /// tail: a composition asked for more media than the tracks held keeps the request as an empty
+    /// edit, and the export writes that gap into the file.
+    @Test func muxedFileLastsAsLongAsItsShortestTrack() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mux-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let video = fixture("video.mp4")
+        let audio = fixture("audio.m4a")
+        let output = folder.appendingPathComponent("muxed.mp4")
+        try await DownloadMediaAssembler.merge(video: video, audio: audio, output: output)
+
+        let videoSeconds = try await AVURLAsset(url: video).load(.duration).seconds
+        let audioSeconds = try await AVURLAsset(url: audio).load(.duration).seconds
+        let muxed = try await AVURLAsset(url: output).load(.duration).seconds
+        #expect(abs(muxed - min(videoSeconds, audioSeconds)) < 0.2, "muxed \(muxed)s from \(videoSeconds)s and \(audioSeconds)s")
+    }
+}
+
 @Suite(.serialized)
 @MainActor
 struct LocalDownloadQueueTests {
