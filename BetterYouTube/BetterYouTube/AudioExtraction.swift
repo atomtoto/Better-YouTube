@@ -63,11 +63,7 @@ enum DownloadedAudio {
     /// only takes its name once it has been read back and found to be the right audio, so a failed
     /// or interrupted extraction never leaves half a song where a share sheet could pick it up.
     static func extract(from video: URL, to output: URL) async throws {
-        // Measured, for the reason `DownloadMediaAssembler` measures: a stream's header can claim a
-        // duration it does not have, and an export told the wrong length writes that padding into
-        // the file as silence.
-        let asset = AVURLAsset(url: video, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-        guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
+        guard let track = try await measured(video).loadTracks(withMediaType: .audio).first else {
             throw AudioExtractionError.noAudioTrack
         }
         let sound = try await track.load(.timeRange)
@@ -99,49 +95,62 @@ enum DownloadedAudio {
         defer { try? manager.removeItem(at: temporary) }
 
         do {
-            let export = try exporter(for: composition)
-            // Every sample the composition holds, and not a moment more: a range longer than the
-            // media becomes an empty edit, which exports as a file padded with silence.
-            export.timeRange = CMTimeRange(start: .zero, duration: sound.duration)
-            try Task.checkCancellation()
-            // The async export follows the task, so cancelling the extraction cancels the export.
-            try await export.export(to: temporary, as: .m4a)
-            try Task.checkCancellation()
-            try await verify(temporary, lasts: sound.duration)
-        } catch let error as AudioExtractionError {
-            throw error
+            try await write(composition, lasts: sound.duration, to: temporary,
+                            preset: AVAssetExportPresetPassthrough)
         } catch {
-            throw AudioExtractionError.failed(
-                String(localized: "The sound couldn't be extracted: \(error.localizedDescription)")
-            )
+            // Cancelling is not a codec problem, and retrying would export the whole thing again.
+            try Task.checkCancellation()
+            try await write(composition, lasts: sound.duration, to: temporary,
+                            preset: AVAssetExportPresetAppleM4A)
         }
 
         try? manager.removeItem(at: output)
         try manager.moveItem(at: temporary, to: output)
     }
 
-    /// Passthrough when the sound is already AAC, because copying costs nothing and re-encoding
-    /// costs quality; the AAC preset otherwise, because refusing a video whose sound is in another
-    /// codec would be a worse answer than converting it.
-    private static func exporter(for composition: AVMutableComposition) throws -> AVAssetExportSession {
-        let passthrough = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough)
-        let session = passthrough?.supportedFileTypes.contains(.m4a) == true
-            ? passthrough
-            : AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetAppleM4A)
-        guard let session else {
+    /// Opened so that its time ranges are read from the fragments rather than estimated from the
+    /// byte count, for the reason `DownloadMediaAssembler` measures: a stream's header can claim a
+    /// duration it does not have, and an export told the wrong length writes that padding into the
+    /// file as silence.
+    private static func measured(_ url: URL) -> AVURLAsset {
+        AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    }
+
+    /// Exports the composition as an `.m4a`, and reads it back before anyone else can.
+    ///
+    /// Passthrough is asked for first because copying AAC costs nothing and re-encoding costs
+    /// quality; the preset that re-encodes is the answer to a sound in a codec an `.m4a` cannot
+    /// carry, which is a failure of the passthrough rather than a property to be looked up.
+    private static func write(
+        _ composition: AVMutableComposition,
+        lasts duration: CMTime,
+        to output: URL,
+        preset: String
+    ) async throws {
+        guard let export = AVAssetExportSession(asset: composition, presetName: preset) else {
             throw AudioExtractionError.failed(
                 String(localized: "Couldn't extract this video's sound.")
             )
         }
-        // The index belongs at the front of a file that is about to be sent somewhere, so whatever
-        // receives it can start playing before the last of it has arrived.
-        session.shouldOptimizeForNetworkUse = true
-        return session
+        // An export refuses a file that is already there, and a passthrough that failed part-way
+        // leaves one behind.
+        try? FileManager.default.removeItem(at: output)
+        // Every sample the composition holds, and not a moment more: a range longer than the media
+        // becomes an empty edit, which exports as a file padded with silence.
+        export.timeRange = CMTimeRange(start: .zero, duration: duration)
+        // The index belongs at the front of a file about to be sent somewhere, so whatever gets it
+        // can start playing before the last of it has arrived.
+        export.shouldOptimizeForNetworkUse = true
+        try Task.checkCancellation()
+        // The async export follows the task, so cancelling the extraction cancels the export.
+        try await export.export(to: output, as: .m4a)
+        try Task.checkCancellation()
+        try await verify(output, lasts: duration)
     }
 
     /// Reads back what was written: sound, no picture, and as long as the sound it was cut from.
     private static func verify(_ url: URL, lasts duration: CMTime) async throws {
-        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let asset = measured(url)
         guard try await asset.load(.isPlayable),
               let track = try await asset.loadTracks(withMediaType: .audio).first,
               try await asset.loadTracks(withMediaType: .video).isEmpty else {
@@ -186,8 +195,12 @@ final class AudioExtraction: ObservableObject {
         Task {
             do {
                 try await DownloadedAudio.extract(from: media, to: output)
+            } catch let failure as AudioExtractionError {
+                self.errorMessage = failure.localizedDescription
             } catch {
-                self.errorMessage = error.localizedDescription
+                self.errorMessage = String(
+                    localized: "The sound couldn't be extracted: \(error.localizedDescription)"
+                )
             }
             self.extracting.remove(videoId)
             DownloadStore.shared.invalidateSize()

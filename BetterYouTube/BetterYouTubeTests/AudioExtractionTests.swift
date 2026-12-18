@@ -14,7 +14,7 @@ struct AudioExtractionTests {
 
         try await DownloadedAudio.extract(from: movie, to: output)
 
-        let asset = AVURLAsset(url: output, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        let asset = AVURLAsset(url: output)
         #expect(try await asset.load(.isPlayable))
         #expect(try await asset.loadTracks(withMediaType: .video).isEmpty)
 
@@ -23,7 +23,10 @@ struct AudioExtractionTests {
         let track = try #require(sound.first)
         let seconds = try await track.load(.timeRange).duration.seconds
         let movieSeconds = try await AVURLAsset(url: movie).load(.duration).seconds
-        #expect(abs(seconds - movieSeconds) < 0.25, "extracted \(seconds)s from a \(movieSeconds)s video")
+        #expect(
+            abs(seconds - movieSeconds) < 0.25,
+            "extracted \(seconds)s from a \(movieSeconds)s video"
+        )
     }
 
     /// A video with no sound says so, and leaves nothing behind for a share sheet to offer.
@@ -86,6 +89,7 @@ private func muxedFixture(in folder: URL) async throws -> URL {
 }
 
 private func mediaFixture(_ name: String) -> URL {
-    Bundle(for: AudioFixtureBundle.self).url(forResource: name, withExtension: nil, subdirectory: "Fixtures")!
+    let bundle = Bundle(for: AudioFixtureBundle.self)
+    return bundle.url(forResource: name, withExtension: nil, subdirectory: "Fixtures")!
 }
 private final class AudioFixtureBundle: NSObject {}
