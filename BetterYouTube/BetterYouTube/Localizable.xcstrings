@@ -6260,7 +6260,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir las licencias de código abierto"
+            "value" : "Licencias de código abierto"
           }
         }
       }
@@ -7053,6 +7053,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Preparar Google Cloud"
+          }
+        }
+      }
+    },
+    "Privacy Policy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Política de privacidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Politique de confidentialité"
           }
         }
       }

@@ -159,6 +159,8 @@
 		FB8E1F0DC99B3252C39A41C1 /* SearchViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F07915B6C44135B78F0C9D66 /* SearchViewModel.swift */; };
 		FD6F85619F964DE3A9C76C1D /* WatchKeychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5D36489E9B8495394533BAA /* WatchKeychain.swift */; };
 		FE68AF15A52C825245B3A84F /* AppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 477C1888D8D100965B317230 /* AppShortcuts.swift */; };
+		D1C0A5000000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D1C0A5000000000000000002 /* PrivacyInfo.xcprivacy */; };
+		D1C0A5000000000000000003 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D1C0A5000000000000000004 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -367,6 +369,8 @@
 		F3BA485BDDB7D18FEDC8D887 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F7F28A6D4028554035CB0ECA /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		FA6A4A758FCEBAA99EF9A975 /* LibraryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViewModel.swift; sourceTree = "<group>"; };
+		D1C0A5000000000000000002 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		D1C0A5000000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -411,6 +415,7 @@
 				7E60F9B55772417991612119 /* WatchPlayer.swift */,
 				A7934D73EC354A799EFB6A76 /* WatchCatalogue.swift */,
 				C5D36489E9B8495394533BAA /* WatchKeychain.swift */,
+				D1C0A5000000000000000004 /* PrivacyInfo.xcprivacy */,
 			);
 			path = BetterYouTubeWatch;
 			sourceTree = "<group>";
@@ -600,6 +605,7 @@
 				D29E2556D0A833F15A04D6B0 /* DownloadService.swift */,
 				D10CA1000000000000000002 /* LocalDownloadResolver.swift */,
 				D10CA3000000000000000002 /* ThirdPartyNotices.txt */,
+				D1C0A5000000000000000002 /* PrivacyInfo.xcprivacy */,
 				D9090FED0372DC1B642CEC83 /* DownloadStore.swift */,
 				D10CA7000000000000000002 /* AudioExtraction.swift */,
 				2460DE7F50655C47F611B382 /* BetterYouTubeApp.swift */,
@@ -808,6 +814,7 @@
 				2C1B1382FF738E8CA53B27CC /* Localizable.xcstrings in Resources */,
 				D0687455C07D878E9DB04308 /* Assets.xcassets in Resources */,
 				D10CA3000000000000000001 /* ThirdPartyNotices.txt in Resources */,
+				D1C0A5000000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 				03AB6715F4D5961DAE9D71E9 /* BetterYouTube.icon in Resources */,
 				03AB6715F4D5961DAE9D71EA /* BetterYouTubeSecond.icon in Resources */,
 			);
@@ -818,6 +825,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				BF293A73538AC97CEEE99DE0 /* Localizable.xcstrings in Resources */,
+				D1C0A5000000000000000003 /* PrivacyInfo.xcprivacy in Resources */,
 				C4A7C6670D6142699A93D901 /* BetterYouTube.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

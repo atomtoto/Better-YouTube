@@ -21,7 +21,7 @@ Watch app handles library, search and offline audio.
 - **Mac updates** — the Mac app installs new versions by itself, from the releases published here
 - **Shortcuts, Siri, Spotlight and Handoff**
 - **Demo mode** — real videos, no account or key needed (`betteryoutube://demo`)
-- **English and French** everywhere
+- **English, French and Spanish** everywhere
 
 ## Install (iPhone, iPad)
 

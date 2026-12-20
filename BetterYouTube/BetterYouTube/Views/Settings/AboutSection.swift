@@ -18,6 +18,7 @@ struct AboutSection: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button("Open Source Licenses") { showsLicenses = true }
+                Link("Privacy Policy", destination: URL(string: "https://atomtoto.github.io/Better-YouTube/privacy.html")!)
                 #if os(macOS)
                 LabeledContent {
                     Button("About Me…") { showsAboutMe = true }
