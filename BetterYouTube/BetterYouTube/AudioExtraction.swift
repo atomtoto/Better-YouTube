@@ -63,7 +63,11 @@ enum DownloadedAudio {
     /// only takes its name once it has been read back and found to be the right audio, so a failed
     /// or interrupted extraction never leaves half a song where a share sheet could pick it up.
     static func extract(from video: URL, to output: URL) async throws {
-        guard let track = try await measured(video).loadTracks(withMediaType: .audio).first else {
+        // Held until the export is over: a track only points back weakly at the asset it came from,
+        // and a composition cut from a track whose asset is gone exports nothing at all.
+        let source = measured(video)
+        defer { withExtendedLifetime(source) {} }
+        guard let track = try await source.loadTracks(withMediaType: .audio).first else {
             throw AudioExtractionError.noAudioTrack
         }
         let sound = try await track.load(.timeRange)
