@@ -145,6 +145,8 @@ final class PlayerManager: ObservableObject {
     /// and the phone has yet to take the picture back.
     private var carPlayStreamPendingPicture = false
     private var usesNativeCarPlayPlayback: Bool { isAudioOnly || isCarPlayVideoPlayback }
+    /// The video asked for by its ID last, while it is being looked up. See `open(videoId:)`.
+    private var lookup: UUID?
     private var audioStreamTask: Task<Void, Never>?
     private var audioShouldPlay = true
     private let resolveAudio: @Sendable (String) async throws -> URL
@@ -452,6 +454,7 @@ final class PlayerManager: ObservableObject {
     func play(_ video: Video, upNext queue: [Video] = [], audioOnly: Bool = false,
               carPlayVideo: Bool = false, startTime: TimeInterval? = nil,
               recordsHistory: Bool = true) {
+        lookup = nil
         finishReturnToEmbed()
         savePlaybackPosition()
         audioStreamTask?.cancel()
@@ -861,7 +864,11 @@ final class PlayerManager: ObservableObject {
     /// the ID. So a lookup that fails — no credentials yet, the day's quota spent, no network
     /// with the file already downloaded — still plays, under whatever is already known about
     /// the video. It used to do nothing at all, which from a tapped notification looked broken.
+    ///
+    /// Of several asked for in a row, the last one plays, whichever is found first.
     func open(videoId: String, fallback: Video? = nil, startTime: TimeInterval? = nil) async {
+        let request = UUID()
+        lookup = request
         let resolved = try? await YouTubeAPIService.shared.video(id: videoId)
         let stored = DownloadStore.shared.record(for: videoId)?.video
             ?? LibraryStore.shared.history.first { $0.id == videoId }
@@ -884,7 +891,9 @@ final class PlayerManager: ObservableObject {
                 publishedAt: nil
             )
         }
-        play(video, startTime: startTime)
+        guard lookup == request else { return }
+        lookup = nil
+        if !Task.isCancelled { play(video, startTime: startTime) }
     }
 
     func togglePlayPause() {
@@ -954,7 +963,8 @@ final class PlayerManager: ObservableObject {
 
     /// What a video reaching its end leads to: the next in the queue, unless Autoplay is off —
     /// then the embed's own end screen, with YouTube's suggestions, stays up to choose from. In
-    /// a car the queue always carries on, since picking the next one there means a screen.
+    /// a car the queue always carries on, since picking the next one there means a screen. A
+    /// video already asked for, and still being looked up, comes before the queue.
     private func advanceAfterEnd() {
         // A sleep timer set for the end of this video wins over autoplay.
         if sleepTimer == .endOfVideo {
@@ -963,7 +973,7 @@ final class PlayerManager: ObservableObject {
             refreshNowPlaying()
             return
         }
-        guard Self.autoplaysNext || isCarPlayConnected else {
+        guard lookup == nil, Self.autoplaysNext || isCarPlayConnected else {
             setPlaying(false)
             refreshNowPlaying()
             return
