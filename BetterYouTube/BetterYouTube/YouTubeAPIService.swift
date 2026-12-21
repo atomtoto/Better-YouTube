@@ -394,17 +394,13 @@ actor YouTubeAPIService {
         if reasons.contains("commentsDisabled") {
             return String(localized: "Comments are turned off.")
         }
-        // A day's allowance used up comes back as either of two refusals, and only the message
-        // tells the second from asking too fast: "Quota exceeded for … per day".
-        let tooMany = status == 429 || reasons.contains("rateLimitExceeded")
-        if reasons.contains("quotaExceeded")
-            || (tooMany && message?.localizedCaseInsensitiveContains("per day") == true) {
+        if YouTubeQuota.isUsedUp(status: status, reasons: reasons, message: message) {
             let reset = QuotaTracker.resetDate.formatted(date: .omitted, time: .shortened)
             return endpoint == "search"
                 ? String(localized: "Today's YouTube searches are used up. They come back at \(reset).")
                 : String(localized: "Today's YouTube API quota is used up. It comes back at \(reset).")
         }
-        if tooMany {
+        if status == 429 || reasons.contains("rateLimitExceeded") {
             return String(localized: "YouTube is getting too many requests from this app. Try again in a minute.")
         }
         return nil

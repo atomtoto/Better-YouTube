@@ -32,6 +32,17 @@ extension Locale {
     }
 }
 
+/// The API's daily allowances: one for searches, one for everything else.
+enum YouTubeQuota {
+    /// Whether a refusal is for a day's allowance used up. Two of them are, and only the message
+    /// tells the second from asking too fast: "Quota exceeded for … per day".
+    static func isUsedUp(status: Int, reasons: Set<String>, message: String?) -> Bool {
+        if reasons.contains("quotaExceeded") { return true }
+        return (status == 429 || reasons.contains("rateLimitExceeded"))
+            && message?.localizedCaseInsensitiveContains("per day") == true
+    }
+}
+
 /// Text the API wrote for a web page, for an app to show.
 enum HTMLText {
     /// One of the API's messages, some of which come with links and code in them.

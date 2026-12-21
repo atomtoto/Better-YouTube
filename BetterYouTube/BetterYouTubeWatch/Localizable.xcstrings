@@ -721,6 +721,38 @@
         }
       }
     },
+    "Today’s YouTube API quota is used up." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le quota de l’API YouTube du jour est épuisé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha agotado la cuota de la API de YouTube de hoy."
+          }
+        }
+      }
+    },
+    "Today’s YouTube searches are used up." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les recherches YouTube du jour sont épuisées."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se han agotado las búsquedas de YouTube de hoy."
+          }
+        }
+      }
+    },
     "Transfer from iPhone" : {
       "localizations" : {
         "fr" : {

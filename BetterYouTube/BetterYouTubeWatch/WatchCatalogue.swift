@@ -14,12 +14,19 @@ enum WatchSearchEntry: Identifiable {
 
 enum WatchCatalogueError: LocalizedError {
     case noKey
+    case searchesUsedUp
+    case quotaUsedUp
+    /// Any other refusal YouTube explains, in its own words.
+    case refused(String)
     case response(Int)
     case invalidResponse
 
     var errorDescription: String? {
         switch self {
         case .noKey: String(localized: "Add a YouTube API key in the iPhone’s settings, then open the app on the watch.")
+        case .searchesUsedUp: String(localized: "Today’s YouTube searches are used up.")
+        case .quotaUsedUp: String(localized: "Today’s YouTube API quota is used up.")
+        case .refused(let message): message
         case .response(let status): String(localized: "YouTube answered with status \(status).")
         case .invalidResponse: String(localized: "YouTube’s response couldn’t be read.")
         }
@@ -79,6 +86,14 @@ actor WatchCatalogue {
         }
     }
     private struct Response: Decodable { let items: [Item] }
+    private struct Refusal: Decodable {
+        struct Cause: Decodable { let reason: String? }
+        struct Details: Decodable {
+            let message: String
+            let errors: [Cause]?
+        }
+        let error: Details
+    }
     private struct ChannelDetailsResponse: Decodable {
         struct ChannelItem: Decodable {
             struct Details: Decodable {
@@ -153,10 +168,23 @@ actor WatchCatalogue {
             .map { URLQueryItem(name: $0.key, value: $0.value) })
         let (data, response) = try await URLSession.shared.data(from: components.url!)
         guard let response = response as? HTTPURLResponse else { throw WatchCatalogueError.invalidResponse }
-        guard response.statusCode == 200 else { throw WatchCatalogueError.response(response.statusCode) }
+        guard response.statusCode == 200 else {
+            throw Self.refusal(status: response.statusCode, data: data, path: path)
+        }
         guard let decoded = try? JSONDecoder().decode(Result.self, from: data) else {
             throw WatchCatalogueError.invalidResponse
         }
         return decoded
+    }
+
+    /// Why YouTube said no. The status alone doesn't tell a spent quota from a key it won't take.
+    private static func refusal(status: Int, data: Data, path: String) -> WatchCatalogueError {
+        guard let details = try? JSONDecoder().decode(Refusal.self, from: data).error else { return .response(status) }
+        let message = HTMLText.plain(details.message)
+        let reasons = Set(details.errors?.compactMap(\.reason) ?? [])
+        guard YouTubeQuota.isUsedUp(status: status, reasons: reasons, message: message) else {
+            return .refused(message)
+        }
+        return path == "search" ? .searchesUsedUp : .quotaUsedUp
     }
 }
