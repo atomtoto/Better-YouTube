@@ -1,12 +1,17 @@
 // Keep accepted destinations in step with YouTubeLink.swift. Pass the original URL through
 // untouched so timestamps and any future parameters reach the app's authoritative parser.
+//
+// The hosts are narrower than the app's on purpose: the app reads a link it is handed, while this
+// acts on its own on every youtube.com page. Only the sites people watch on open in the app;
+// YouTube Studio, whose pages live under /channel/UC…, and YouTube's other tools stay in Safari.
 globalThis.BetterYouTubeLinks = {
     appURL(value) {
         let url;
         try { url = new URL(value); } catch { return null; }
         if (!["http:", "https:"].includes(url.protocol)) return null;
         const host = url.hostname.toLowerCase();
-        if (!["youtube.com", "youtu.be"].some(domain => host === domain || host.endsWith("." + domain))) return null;
+        const watchingHosts = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be"];
+        if (!watchingHosts.includes(host)) return null;
         const parts = url.pathname.split("/").filter(Boolean);
         const video = value => /^[A-Za-z0-9_-]{11}$/.test(value ?? "");
         let supported = false;

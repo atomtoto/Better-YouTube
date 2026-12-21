@@ -45,6 +45,15 @@ test('unrelated domains, unsupported pages, embeds and invalid IDs stay in Safar
     ]) assert.equal(appURL(url), null, String(url));
 });
 
+test('YouTube Studio and the other youtube.com tools stay in Safari', () => {
+    for (const url of [
+        'https://studio.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ',
+        'https://studio.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ/videos/upload',
+        `https://studio.youtube.com/video/${video}/edit`,
+        `https://tv.youtube.com/watch?v=${video}`
+    ]) assert.equal(appURL(url), null, url);
+});
+
 async function page({ automatic = true, url = `https://youtube.com/watch?v=${video}`, framed = false, visible = true } = {}) {
     const listeners = {};
     const redirects = [];
