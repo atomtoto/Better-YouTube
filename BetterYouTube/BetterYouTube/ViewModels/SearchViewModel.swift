@@ -313,15 +313,15 @@ enum YouTubeSuggestions {
 
     static func fetch(for query: String, locale: Locale = .current) async throws -> [String] {
         var components = URLComponents(string: "https://suggestqueries.google.com/complete/search")!
-        components.queryItems = [
+        components.setQuery([
             URLQueryItem(name: "client", value: "firefox"),
             URLQueryItem(name: "ds", value: "yt"),
             URLQueryItem(name: "ie", value: "utf-8"),
             URLQueryItem(name: "oe", value: "utf-8"),
             URLQueryItem(name: "hl", value: locale.language.languageCode?.identifier ?? "en"),
-            URLQueryItem(name: "gl", value: locale.region?.identifier ?? "US"),
+            URLQueryItem(name: "gl", value: locale.youTubeRegionCode ?? "US"),
             URLQueryItem(name: "q", value: query)
-        ]
+        ])
         let (data, _) = try await session.data(from: components.url!)
         return parse(data)
     }

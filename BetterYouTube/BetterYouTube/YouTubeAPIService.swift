@@ -293,7 +293,7 @@ actor YouTubeAPIService {
         if !key.isEmpty {
             items.append(URLQueryItem(name: "key", value: key))
         }
-        components.queryItems = items
+        components.setQuery(items)
 
         guard let url = components.url else { throw APIError.invalidURL }
 
@@ -332,7 +332,7 @@ actor YouTubeAPIService {
 
         guard (200..<300).contains(http.statusCode) else {
             let failure = try? decoder.decode(YTErrorResponse.self, from: data)
-            let message = failure?.error.message
+            let message = failure.map { HTMLText.plain($0.error.message) }
             let reasons = failure?.reasons ?? []
 
             // Google stopped honouring the access token before it was due to expire — a password
@@ -456,7 +456,7 @@ actor YouTubeAPIService {
         categoryId: String? = nil,
         maxResults: Int = 25
     ) async throws -> [Video] {
-        let region = regionCode ?? Locale.current.region?.identifier ?? "US"
+        let region = regionCode ?? Locale.current.youTubeRegionCode ?? "US"
         var query = [
             "part": "snippet,statistics,contentDetails",
             "chart": "mostPopular",
@@ -488,6 +488,7 @@ actor YouTubeAPIService {
             "type": filters.needsVideoType ? "video" : "video,channel",
             "maxResults": "\(maxResults)"
         ]
+        parameters["regionCode"] = Locale.current.youTubeRegionCode
         parameters.merge(filters.queryItems()) { _, filter in filter }
         if let pageToken { parameters["pageToken"] = pageToken }
         let response: YTListResponse<YTSearchItem> = try await request(path: "search", query: parameters)

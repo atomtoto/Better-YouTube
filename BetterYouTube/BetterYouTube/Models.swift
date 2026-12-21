@@ -278,10 +278,10 @@ extension Video {
     init?(searchItem: YTSearchItem) {
         guard let videoId = searchItem.id.videoId else { return nil }
         self.id = videoId
-        self.title = searchItem.snippet?.title ?? ""
+        self.title = HTMLText.decoded(searchItem.snippet?.title ?? "")
         self.channelId = searchItem.snippet?.channelId ?? ""
-        self.channelTitle = searchItem.snippet?.channelTitle ?? ""
-        self.description = searchItem.snippet?.description ?? ""
+        self.channelTitle = HTMLText.decoded(searchItem.snippet?.channelTitle ?? "")
+        self.description = HTMLText.decoded(searchItem.snippet?.description ?? "")
         self.thumbnailURL = searchItem.snippet?.thumbnails?.bestURL
         self.publishedAt = YTDateParser.parse(searchItem.snippet?.publishedAt)
     }
@@ -314,8 +314,8 @@ extension Channel {
     init?(searchItem: YTSearchItem) {
         guard let channelId = searchItem.id.channelId else { return nil }
         self.id = channelId
-        self.title = searchItem.snippet?.title ?? ""
-        self.description = searchItem.snippet?.description ?? ""
+        self.title = HTMLText.decoded(searchItem.snippet?.title ?? "")
+        self.description = HTMLText.decoded(searchItem.snippet?.description ?? "")
         self.thumbnailURL = searchItem.snippet?.thumbnails?.bestURL
     }
 

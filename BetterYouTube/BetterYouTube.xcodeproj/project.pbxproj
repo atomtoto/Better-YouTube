@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		029923F488D41AECE5AF07A6 /* content.js in Resources */ = {isa = PBXBuildFile; fileRef = D5C596CA95FD9216930AC855 /* content.js */; };
+		02B88ECE453E376C320DD8DC /* YouTubeText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E62FE88DC52738428EDE28C8 /* YouTubeText.swift */; };
 		03AB6715F4D5961DAE9D71E9 /* BetterYouTube.icon in Resources */ = {isa = PBXBuildFile; fileRef = 6F82E79045F550B7755B4537 /* BetterYouTube.icon */; };
 		03AB6715F4D5961DAE9D71EA /* BetterYouTubeSecond.icon in Resources */ = {isa = PBXBuildFile; fileRef = 6F82E79045F550B7755B4538 /* BetterYouTubeSecond.icon */; };
 		0412DC0A3E4320DF94D69CAC /* DemoModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99FE3AD4DF636A0C41D429AA /* DemoModeTests.swift */; };
@@ -37,6 +38,7 @@
 		44109120DE7A299A5C07B29F /* Handoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA483609C61C308A58C97B35 /* Handoff.swift */; };
 		45ED48BFA8B901A1E97C89CA /* PlayerDetailsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B4B4AE0B4B4787493604FC2 /* PlayerDetailsView.swift */; };
 		4700337B5FAC53BFA757672E /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7F28A6D4028554035CB0ECA /* HomeView.swift */; };
+		4B887A7DA3412CDDAA91878C /* YouTubeText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E62FE88DC52738428EDE28C8 /* YouTubeText.swift */; };
 		4D49C9D7BE6519076FA011BB /* DownloadStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9090FED0372DC1B642CEC83 /* DownloadStore.swift */; };
 		50FC2AF7B811064F64189666 /* PlayerChaptersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABF4809431F28D245D57ABBF /* PlayerChaptersView.swift */; };
 		5AF94EA3A63C6046811F06CD /* ExpandedPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE2744C99CF77303B5A53C52 /* ExpandedPlayerView.swift */; };
@@ -363,6 +365,7 @@
 		E2594FCB99B0F3BE3777EAF6 /* PlayerContainerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerContainerView.swift; sourceTree = "<group>"; };
 		E4D5F60718293A4B5C6D7E8F /* BetterYouTube-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "BetterYouTube-macOS.entitlements"; sourceTree = "<group>"; };
 		E53F5E3377E0D4B22DB8C3CF /* DownloadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsView.swift; sourceTree = "<group>"; };
+		E62FE88DC52738428EDE28C8 /* YouTubeText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeText.swift; sourceTree = "<group>"; };
 		EF161D8919053B290B75B5EB /* HomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModel.swift; sourceTree = "<group>"; };
 		EFD0F142DA55AB4250E57084 /* links.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = links.js; sourceTree = "<group>"; };
 		F07915B6C44135B78F0C9D66 /* SearchViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchViewModel.swift; sourceTree = "<group>"; };
@@ -452,6 +455,7 @@
 			children = (
 				44BE883D911F0BC28201B5B9 /* ImageSizing.swift */,
 				154963685A4B47E6B6A9EB99 /* WatchPayload.swift */,
+				E62FE88DC52738428EDE28C8 /* YouTubeText.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -859,6 +863,7 @@
 				3364B21A99CB23DD0A76D6CE /* ImageSizing.swift in Sources */,
 				DADB1234567890ABCDEF0011 /* WatchAccountLibraryStore.swift in Sources */,
 				ADD812904EB74F7EBAE87E94 /* WatchPayload.swift in Sources */,
+				02B88ECE453E376C320DD8DC /* YouTubeText.swift in Sources */,
 				6D464D89125340DB88C35AD1 /* BetterYouTubeWatchApp.swift in Sources */,
 				3A2E6005B5014E03A86B21FE /* WatchViews.swift in Sources */,
 				7BC9E73A19564169979027B5 /* WatchBridge.swift in Sources */,
@@ -924,6 +929,7 @@
 				30E042AFC8624510A837E386 /* ICloudSyncService.swift in Sources */,
 				62E4028D91934C8FBC5D69E6 /* CloudSyncEntry.swift in Sources */,
 				1BF176801A6544F4846629BA /* WatchPayload.swift in Sources */,
+				4B887A7DA3412CDDAA91878C /* YouTubeText.swift in Sources */,
 				AE41B086B8224BAA856E265A /* WatchPhoneBridge.swift in Sources */,
 				E83091452729593944F09C0A /* BetterYouTubeApp.swift in Sources */,
 				729A150EAE4793319564AD3F /* Models.swift in Sources */,

@@ -49,8 +49,7 @@ final class AppRouter: ObservableObject {
             return true
         }
         if url.scheme?.lowercased() == YouTubeLink.appScheme, url.host()?.lowercased() == "search",
-           let term = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-               .queryItems?.first(where: { $0.name == "q" })?.value,
+           let term = URLComponents(url: url, resolvingAgainstBaseURL: false)?.formValue("q"),
            !term.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             search(term)
             return true

@@ -60,17 +60,22 @@ actor WatchCatalogue {
             snippet = try container.decode(Snippet.self, forKey: .snippet)
         }
         var video: WatchVideo? {
-            guard let identifier = id ?? searchID?.videoId else { return nil }
-            return WatchVideo(id: identifier, title: snippet.title,
+            guard let id else { return nil }
+            return WatchVideo(id: id, title: snippet.title,
                               channel: snippet.channelTitle ?? "YouTube",
                               thumbnailURL: snippet.thumbnails?.best)
         }
+        /// Search is the one place titles come escaped from.
         var searchEntry: WatchSearchEntry? {
+            let title = HTMLText.decoded(snippet.title)
             if let id = searchID?.channelId {
-                return .channel(WatchChannel(id: id, title: snippet.title,
+                return .channel(WatchChannel(id: id, title: title,
                                              thumbnailURL: snippet.thumbnails?.best))
             }
-            return video.map(WatchSearchEntry.video)
+            guard let id = searchID?.videoId else { return nil }
+            return .video(WatchVideo(id: id, title: title,
+                                     channel: HTMLText.decoded(snippet.channelTitle ?? "YouTube"),
+                                     thumbnailURL: snippet.thumbnails?.best))
         }
     }
     private struct Response: Decodable { let items: [Item] }
@@ -101,16 +106,18 @@ actor WatchCatalogue {
     }
 
     func trending(apiKey: String) async throws -> [WatchVideo] {
-        let region = Locale.current.region?.identifier ?? "FR"
+        let region = Locale.current.youTubeRegionCode ?? "FR"
         return try await fetch(path: "videos", query: ["part": "snippet", "chart": "mostPopular",
                                                        "regionCode": region, "maxResults": "20"], apiKey: apiKey)
     }
 
     func search(_ term: String, apiKey: String) async throws -> [WatchSearchEntry] {
-        let result: Response = try await request(path: "search",
-            query: ["part": "snippet", "type": "video,channel", "q": term, "maxResults": "20"],
-            apiKey: apiKey)
-        return result.items.compactMap(\.searchEntry)
+        var query = ["part": "snippet", "type": "video,channel", "q": term, "maxResults": "20"]
+        query["regionCode"] = Locale.current.youTubeRegionCode
+        let result: Response = try await request(path: "search", query: query, apiKey: apiKey)
+        // The same result can come twice, and the list holds each once.
+        var known: Set<String> = []
+        return result.items.compactMap(\.searchEntry).filter { known.insert($0.id).inserted }
     }
 
     func channelVideos(_ id: String, apiKey: String) async throws -> [WatchVideo] {
@@ -142,8 +149,8 @@ actor WatchCatalogue {
     private func request<Result: Decodable>(path: String, query: [String: String], apiKey: String) async throws -> Result {
         guard !apiKey.isEmpty else { throw WatchCatalogueError.noKey }
         var components = URLComponents(string: "https://www.googleapis.com/youtube/v3/\(path)")!
-        components.queryItems = (query.merging(["key": apiKey]) { _, new in new })
-            .map { URLQueryItem(name: $0.key, value: $0.value) }
+        components.setQuery(query.merging(["key": apiKey]) { _, new in new }
+            .map { URLQueryItem(name: $0.key, value: $0.value) })
         let (data, response) = try await URLSession.shared.data(from: components.url!)
         guard let response = response as? HTTPURLResponse else { throw WatchCatalogueError.invalidResponse }
         guard response.statusCode == 200 else { throw WatchCatalogueError.response(response.statusCode) }

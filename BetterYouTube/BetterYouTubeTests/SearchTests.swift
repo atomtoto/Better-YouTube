@@ -2,6 +2,42 @@ import Foundation
 import Testing
 @testable import BetterYouTube
 
+/// What a search says of the reader and of the text typed, and what comes back in return.
+struct SearchTextTests {
+    @Test("a plus sign that was typed is a plus sign for YouTube")
+    func plusSigns() throws {
+        var components = try #require(URLComponents(string: "https://example.com/search"))
+        components.setQuery([
+            URLQueryItem(name: "q", value: "canal+ c++ & co=50%"),
+            URLQueryItem(name: "hl", value: "fr")
+        ])
+        #expect(components.percentEncodedQuery == "q=canal%2B%20c%2B%2B%20%26%20co%3D50%25&hl=fr")
+        #expect(components.queryItems?.first?.value == "canal+ c++ & co=50%")
+    }
+
+    @Test("a search in a link reads as a web page writes one")
+    func searchesInLinks() {
+        func term(_ link: String) -> String? { URLComponents(string: link)?.formValue("q") }
+        #expect(term("betteryoutube://search?q=lofi+beats") == "lofi beats")
+        #expect(term("betteryoutube://search?q=lofi%20beats") == "lofi beats")
+        #expect(term("betteryoutube://search?q=canal%2B&x=1") == "canal+")
+        #expect(term("betteryoutube://search?x=1") == nil)
+    }
+
+    @Test("only a country is given as the reader's")
+    func country() {
+        #expect(Locale(identifier: "fr_FR").youTubeRegionCode == "FR")
+        #expect(Locale(identifier: "es_419").youTubeRegionCode == nil)
+        #expect(Locale(identifier: "en_001").youTubeRegionCode == nil)
+    }
+
+    @Test("one of Google's messages loses its markup")
+    func markup() {
+        #expect(HTMLText.plain("The <code><a href=\"/x#y\">videoId</a></code> parameter isn&#39;t valid.")
+            == "The videoId parameter isn't valid.")
+    }
+}
+
 /// The day's allowances, as they are counted here.
 @MainActor
 struct QuotaTrackerTests {

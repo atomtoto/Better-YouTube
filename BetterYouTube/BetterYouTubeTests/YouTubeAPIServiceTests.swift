@@ -101,6 +101,14 @@ struct YouTubeAPIServiceTests {
         _ = try await stub.service.search(query: "x", filters: filters, pageToken: nil)
     }
 
+    @Test("a search is made from the reader's country")
+    func searchCountry() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "search") { _ in Fixture.search(videos: [], channels: [], next: nil) }
+        _ = try await stub.service.search(query: "x", pageToken: nil)
+        #expect(stub.requests.first?.query["regionCode"] == Locale.current.youTubeRegionCode)
+    }
+
     // MARK: Quota
 
     @Test("each call is charged at Google's price for its endpoint")
