@@ -3,7 +3,7 @@
 
 AltStore compares what a source lists with what it downloads: an app whose entitlements or
 usage descriptions differ from its listing is refused, and a version that cannot be parsed is
-never offered. The file is written by scripts/release-altstore.sh, so it is checked here too —
+never offered. The file is written by scripts/publish-altstore.sh, so it is checked here too —
 on every push, and before anything is committed.
 
     scripts/check-altstore-source.py                # structure, for every push

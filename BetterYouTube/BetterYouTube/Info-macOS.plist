@@ -75,7 +75,7 @@
 	</array>
 
 	<!-- Updates, through Sparkle (macOS only). The appcast is a static file on the project's site;
-	     `scripts/release-macos.sh` adds an item to it for every release. Sparkle refuses anything
+	     the Release workflow adds an item to it for every release. Sparkle refuses anything
 	     whose archive is not signed with the private key of SUPublicEDKey, so a release that skips
 	     the script is never offered. The Mac app is sandboxed: installing goes through Sparkle's
 	     Installer XPC service, which this key turns on (and the entitlements allow). -->

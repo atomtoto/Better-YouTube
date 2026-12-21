@@ -24,8 +24,8 @@ free to `Config/Detected.xcconfig`; `Config/Signing.xcconfig` then picks the ent
 to read, so there the answer is yes — Xcode Cloud runs the same script from
 `ci_scripts/ci_pre_xcodebuild.sh`, and what a runner signs comes from an App Store Connect record,
 a paid team — and `BY_SIGNING_ICLOUD=NO` in a workflow's environment turns it off for a build that
-must not have iCloud. `scripts/archive-ios.sh` asks for it outright (`BY_ICLOUD=YES`), and refuses
-an export that came back without the container. The Watch app and the tests follow `BY_BUNDLE_ID`;
+must not have iCloud. `ci_scripts/ci_post_xcodebuild.sh` refuses a TestFlight build that came back
+without the container, without push for production, or signed for development. The Watch app and the tests follow `BY_BUNDLE_ID`;
 on devices the iPhone and the Watch ship under the App Store record's identifier instead
 (`BY_DEVICE_BUNDLE_ID`), and the Watch app's `WKCompanionAppBundleIdentifier` follows it, so the two
 always agree. The CloudKit container is one for every platform — `BY_CLOUDKIT_CONTAINER`, which
@@ -51,14 +51,11 @@ Every Mac variant keeps the App Sandbox entitlements.
   up outside the repo. Lose it and installed copies stop receiving updates.
 - The Mac app is sandboxed. `SUEnableInstallerLauncherService` and the two `…-spks` / `…-spki`
   mach-lookup exceptions are what let Sparkle's Installer service replace the bundle.
-- `scripts/release-macos.sh <version>` builds, signs, uploads `Better.YouTube-macOS.zip` to the
-  release, signs the archive with the EdDSA key, then adds the item to the appcast and pushes it.
-  `--dry-run` stops before anything is published.
-- Notarization runs when the identity is a Developer ID Application, the only signature Apple
-  notarizes: `notarytool` submits, `stapler` attaches the ticket, and the archive Sparkle signs is
-  made again afterwards so it carries it. Credentials live in the `betteryoutube-notary` keychain
-  profile (`BY_NOTARY_PROFILE` renames it), stored once with `xcrun notarytool store-credentials …`
-  — the script prints the command when it finds none. `--no-notarize` skips the step.
+- `scripts/build-macos.sh --version 1.6 --build 58` builds, signs, notarizes (with the ticket
+  stapled) and signs `Better.YouTube-macOS.zip` with the EdDSA key; it publishes nothing, the Release
+  workflow does. Notarization needs a Developer ID Application identity, the only signature Apple
+  notarizes, and an App Store Connect key (`BY_ASC_*`) or a `betteryoutube-notary` notarytool
+  profile; `--no-notarize` skips it. `scripts/appcast.py` writes the feed entry.
 - Sparkle checks the new version against the **installed** app's designated requirement, so every
   release must carry the same certificate. The script uses the project team's Developer ID, Apple
   Distribution or Apple Development identity (`BY_MAC_SIGN_IDENTITY` overrides) and refuses an ad-hoc
@@ -79,25 +76,19 @@ Every Mac variant keeps the App Sandbox entitlements.
   the source lists them through `assetURLs`, because a release flattens the folder.
 - The source is `docs/altstore-source.json`, served at
   `https://atomtoto.github.io/Better-YouTube/altstore-source.json`; users add it once in AltStore
-  PAL → Sources. `scripts/release-altstore.sh` writes it and `scripts/check-altstore-source.py`
+  PAL → Sources. `scripts/publish-altstore.sh` writes it and `scripts/check-altstore-source.py`
   checks it (in `scripts/check-all.sh` too).
 - **Entitlements and usage descriptions must match the IPA exactly**, or AltStore refuses to
-  install. Both are read from the notarized IPA rather than written by hand, minus the three keys
-  every signature carries (`application-identifier`, the team identifier, `get-task-allow`).
-  Enabling CarPlay adds its two entitlements and regenerates the profile: publish again after it.
-- One-time setup, all outside the repo:
+  install. `scripts/altstore-entry.py` reads both from the notarized IPA, out of its code signature
+  (no `codesign`, so it runs on Linux), minus the three keys every signature carries
+  (`application-identifier`, the team identifier, `get-task-allow`). Enabling CarPlay adds two
+  entitlements: the next version lists them by itself.
+- One-time setup, outside the repo:
   1. An App Store Connect record for `atomtoto.BetterYouTube` (the device identifier), with iCloud
-     and push on its App ID, the CloudKit schema deployed to production, and **Review Type** set to
-     *Notarization* under App Review.
+     and push on its App ID and the CloudKit schema deployed to production.
   2. Register the Developer ID with AltStore (`POST https://api.altstore.io/register`) and paste
      the token into App Store Connect → Users and Access → Integrations → Marketplace, with this
      app selected and notifications on.
-  3. An App Store Connect API key, in `BY_ASC_KEY_ID` and `BY_ASC_ISSUER` for the upload.
-- Releases: `scripts/release-altstore.sh <version>` archives and uploads; once Apple has
-  notarized it, `scripts/release-altstore.sh <version> --adp-id <ADP ID>` hosts the package and
-  commits the new source. The build number must be new for every upload Apple receives, and this
-  path uploads the project's own `CURRENT_PROJECT_VERSION`: bump it before a second upload of the
-  same version. The tagged release needs none of that — the workflow stamps a timestamp.
 - `scripts/capture-altstore-screenshots.sh` re-captures the store screenshots from the demo
   (English, no account) on a shut-down iPhone Pro Max and 13-inch iPad Pro, one at a time, and
   writes their sizes back into the source. Only what the app opens by itself can be captured —
@@ -108,65 +99,64 @@ Every Mac variant keeps the App Sandbox entitlements.
 
 ## Releases
 
-- `scripts/release.sh 1.6` is the whole release: it settles the project's version, commits it,
-  tags that commit `v1.6`, pushes both, and follows the workflow. It refuses a dirty tree, a `main`
-  that is not what `origin` has, a tag that exists already, and a last `Checks` run that did not
-  pass.
-- The tag is the version. `verify` reads `1.6` out of `v1.6` and stamps `CURRENT_PROJECT_VERSION`
-  as a UTC timestamp shared by both platforms; what `release.sh` commits is only what a local build
-  reports. Nothing is bumped to release, and a failed release is published again by re-running the
-  workflow (its *Re-run failed jobs*, or `gh workflow run release.yml -f version=1.6`), which
-  stamps a build number Apple has not seen.
-- `.github/workflows/release.yml`, in three jobs:
-  1. `verify`, on a hosted Ubuntu runner: `scripts/verify-release.sh` refuses a version that is not
-     a dotted number, a tag that is not the tip of `main` (the Mac half commits the appcast entry
-     on `main`), a release that exists, or a version already in the appcast — in seconds, rather
-     than after an archive.
-  2. `macos` — `scripts/release-macos.sh 1.6` builds, signs, notarizes, creates the GitHub release
-     and uploads `Better.YouTube-macOS.zip`, then commits and pushes the appcast entry.
-  3. `ios` — `scripts/archive-ios.sh --version 1.6 --build <timestamp>` archives and exports
-     `Better.YouTube-1.6.ipa`, uploads it to App Store Connect with `altool`, and attaches the same
-     file to that release. The build then appears in TestFlight on its own.
-  The last two each take a GitHub-hosted `xcode-27` runner of their own (macOS 27 with Xcode 27.3,
-  free on a public repository) and neither waits for the other: a Mac failure must not lose a build
-  Apple already has. Nothing here needs a Mac of yours switched on.
-- TestFlight here means **internal testers**: the App Store Connect users with access to the app
-  (100 at most) receive every processed build, with no Beta App Review and no public link.
-  `ITSAppUsesNonExemptEncryption` in `Info.plist` already answers export compliance, so nothing is
-  left to click after the upload.
-- The build the workflow uploads is also the one Apple notarizes for AltStore PAL: don't run
-  `scripts/release-altstore.sh 1.5` afterwards — it archives with the project's own build number
-  and would upload a second build of 1.5, where the package AltStore hands out has to be the one
-  TestFlight received. Submit the version for notarization, then run
-  `scripts/release-altstore.sh 1.5 --adp-id <ADP ID>`, which only hosts the package and rewrites
-  the source.
-- A version is published once, a run is not: `verify` refuses a version that is already out, so a
-  second tag is never the answer to a failure. Re-running the workflow publishes the same version
-  with a build number Apple has not seen; only a change in what the app ships asks for a new
-  version.
-- One-time setup, all outside the repo, as repository secrets (`gh secret set <name>`, or
-  *Settings → Secrets and variables → Actions*):
-  1. `BY_MAC_CERT_P12` — the Developer ID Application certificate **with its private key**, as a
-     .p12, base64'd (`base64 -i DeveloperIDApplication.p12 | pbcopy`), and `BY_MAC_CERT_PASSWORD`
-     to unlock it. The same certificate at every release: Sparkle checks a new version against the
-     installed app's designated requirement.
-  2. `BY_SPARKLE_PRIVATE_KEY` — Sparkle's EdDSA private key: `generate_keys -x sparkle.key` writes
-     that file, and `sign_update --ed-key-file` reads it, so no keychain is needed. Lose it and
-     installed copies stop receiving updates; `generate_keys -p` prints the public half
+GitHub conducts and builds the Mac; Xcode Cloud builds and signs the iPhone app, Ad Hoc export
+included. The tags are the only place a version is written: nothing in the project is bumped.
+
+- **TestFlight** (internal testers): Actions → TestFlight → Run workflow (`gh workflow run
+  testflight.yml`), or Xcode's Start Build. Either runs Xcode Cloud's TestFlight workflow on `main`.
+  The build carries the version `main` is heading for, the last tag with minor + 1
+  (`scripts/next-version.sh`): Apple takes no new build for a version it accepted.
+- **Release**: Actions → Release → Run workflow, with *minor* (default), *patch* or *major*
+  (`scripts/release.sh [patch|major]` from a terminal). `release.yml`:
+  1. `prepare` runs the portable checks, works out the version, tags `main`'s tip `v1.6` and opens
+     a draft release with the commits since the last tag (and the optional notes).
+  2. The tag starts Xcode Cloud's Release workflow: the build goes to TestFlight — it is the one
+     to submit for notarization — and `ci_post_xcodebuild.sh` attaches its Ad Hoc export to the
+     draft as `Better.YouTube.ipa`. `xcode-cloud` finds that build (and starts it if the tag
+     didn't); its number is the Mac's build number too.
+  3. `mac`, on GitHub's `xcode-27` image: `scripts/build-macos.sh`.
+  4. `publish` waits for Xcode Cloud, attaches the Mac zip, publishes the release, then adds the
+     appcast entry on `main`. It alone publishes anything: after a failure, *Re-run failed jobs*
+     (after a Rebuild in Xcode Cloud, if the iPhone build failed) picks up where it stopped, and
+     running Release again on the same commit resumes the same version.
+- **AltStore PAL**: in App Store Connect, the version → App Review → Review Type *Notarization*,
+  then *Add for Review* and *Submit*, choosing the build the release made. `altstore.yml` checks
+  every hour: once Apple has accepted it, it fetches the package (ADP) from AltStore, attaches its
+  files to the release and lists the version in the source with the release's notes (edit them on
+  GitHub before Apple answers). Run it by hand to skip the wait, or with the package ID from
+  App Store Connect → Distribution → History if the lookup can't find it.
+- Build numbers are Xcode Cloud's, which App Store Connect and TestFlight show; `ci_post_clone.sh`
+  stamps them with the version. `ITSAppUsesNonExemptEncryption` in `Info.plist` answers export
+  compliance, so internal testers get every processed build with nothing to click.
+
+**One-time setup**
+
+- Xcode Cloud (Xcode → Integrate → Manage Workflows), two workflows on this repository, each with
+  an iOS *Archive* action of the `BetterYouTube` scheme and the post-action *TestFlight Internal
+  Testing* to your group:
+  - `TestFlight`: a *Manual Start* condition on the branch `main`, and no automatic one, so every
+    build is one you asked for; deployment preparation *TestFlight (Internal Testing Only)*.
+  - `Release`: *Tag Changes* for tags beginning with `v`, plus a *Manual Start* condition on tags
+    (the fallback the workflow uses); deployment preparation *TestFlight and App Store*, which
+    notarization needs; an environment secret `BY_GITHUB_TOKEN`, a fine-grained GitHub token for
+    this repository only, with *Contents: Read and write*.
+  - Other names: repository variables `BY_XCODE_CLOUD_TESTFLIGHT_WORKFLOW` and
+    `BY_XCODE_CLOUD_RELEASE_WORKFLOW`.
+- The Ad Hoc IPA installs on the devices registered in the developer account (developer.apple.com
+  → Devices), and Xcode Cloud signs it for those.
+- GitHub, *Settings → Secrets and variables → Actions* (`gh secret set <name>`):
+  1. `BY_ASC_KEY_ID`, `BY_ASC_ISSUER`, `BY_ASC_KEY_P8` — an App Store Connect team key, App Manager
+     or Admin (`gh secret set BY_ASC_KEY_P8 < AuthKey_<id>.p8`). It follows Xcode Cloud, notarizes
+     the Mac app and finds the notarized package.
+  2. `BY_MAC_CERT_P12` — the Developer ID Application certificate **with its private key**, as a
+     base64'd .p12 (`base64 -i DeveloperIDApplication.p12 | pbcopy`), and `BY_MAC_CERT_PASSWORD`.
+     The same certificate at every release: Sparkle checks a new version against the installed
+     app's designated requirement.
+  3. `BY_SPARKLE_PRIVATE_KEY` — Sparkle's EdDSA private key (`generate_keys -x sparkle.key`). Lose
+     it and installed copies stop receiving updates; `generate_keys -p` prints the public half
      `Info-macOS.plist` carries as `SUPublicEDKey`.
-  3. `BY_ASC_KEY_ID`, `BY_ASC_ISSUER` and `BY_ASC_KEY_P8` — one App Store Connect key with the
-     *App Manager* role (`gh secret set BY_ASC_KEY_P8 < AuthKey_<id>.p8`). It authenticates the
-     iOS archive's automatic signing, uploads the IPA, and notarizes the Mac app: no `notarytool`
-     profile to store anywhere.
-  4. The variable `BY_DEVELOPMENT_TEAM` (*Settings → Secrets and variables → Actions → Variables*):
-     the team ID a developer's `Config/Local.xcconfig` holds, which a runner has no file for.
-- A Mac of your own still releases, either by hand (`scripts/release-macos.sh 1.6` after
-  `scripts/archive-ios.sh`) or as the runner: `runs-on: xcode-27` becomes
-  `[self-hosted, macOS, betteryoutube]`, and that Mac's login keychain supplies the certificate,
-  Sparkle's key and the notarization profile instead of the secrets above. Both scripts take
-  either arrangement.
-- `release.yml` only runs on tags, which take write access to push; no other workflow belongs on a
-  self-hosted runner of a public repository, where pull requests from forks would run.
+  4. The variable `BY_DEVELOPMENT_TEAM`: the team ID a runner has no `Config/Local.xcconfig` for.
+- The Release run checks the secrets and the Xcode Cloud workflow before it tags anything.
 
 ## iCloud sync
 

@@ -2,7 +2,7 @@
 <!-- The Mac app's update feed. Sparkle reads it from Info-macOS.plist (SUFeedURL) and offers
      whatever here is newer than the copy installed.
 
-     Entries are added by scripts/release-macos.sh, newest first, and each one carries the
+     Entries are added by the Release workflow (scripts/appcast.py), newest first, and each one carries the
      signature of its archive with the private key of SUPublicEDKey: a release that skipped the
      script is never offered. Nothing below is meant to be edited by hand. -->
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">

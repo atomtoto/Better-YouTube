@@ -1,0 +1,68 @@
+name: AltStore PAL
+
+# Lists a version in the AltStore PAL source once Apple has notarized it. Every hour it asks App
+# Store Connect for the newest version accepted for alternative distribution; one the source
+# doesn't list yet has its package (ADP) fetched from AltStore, attached to the GitHub release,
+# and added to docs/altstore-source.json with the release's notes. Otherwise it does nothing.
+#
+# Submitting the version for notarization stays a few clicks in App Store Connect (DEVELOPMENT.md
+# → Releases). Run this by hand to publish without waiting for the hour, or to give the package ID
+# App Store Connect shows (Distribution → History) when the lookup can't find it.
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (optional: the newest one Apple accepted)'
+        required: false
+      adp_id:
+        description: 'Alternative Distribution Package ID (optional; needs the version)'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: altstore
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
+      BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
+      BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Publish what Apple accepted
+        id: altstore
+        env:
+          VERSION: ${{ inputs.version }}
+          ADP_ID: ${{ inputs.adp_id }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          arguments=()
+          [ -z "${VERSION:-}" ] || arguments+=(--version "$VERSION")
+          [ -z "${ADP_ID:-}" ] || arguments+=(--adp-id "$ADP_ID")
+          # By hand, wait for AltStore to process the package; on the hour, the next hour will do.
+          [ "$EVENT" = schedule ] || arguments+=(--wait 900)
+          if [ -z "$BY_ASC_KEY_ID" ] && [ -z "${ADP_ID:-}" ]; then
+              echo "::notice::No App Store Connect key in the secrets: nothing to look up."
+              exit 0
+          fi
+          scripts/publish-altstore.sh ${arguments[@]+"${arguments[@]}"}
+      - name: Commit the source
+        if: steps.altstore.outputs.published == 'true'
+        env:
+          VERSION: ${{ steps.altstore.outputs.version }}
+        run: |
+          scripts/commit-to-main.sh "Publish v$VERSION on AltStore PAL" docs/altstore-source.json
+          echo "### v$VERSION is on AltStore PAL" >> "$GITHUB_STEP_SUMMARY"

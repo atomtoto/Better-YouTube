@@ -10,8 +10,9 @@ and the minimum system come from there too.
         --manifest-url https://…/manifest.json \\
         --asset-urls '{"manifest": "https://…/manifest.json", …}'
 
-It is scripts/release-altstore.sh that runs this, once the ADP is uploaded. Run on its own, it
-rewrites the source in place and prints the entry it added.
+It is scripts/publish-altstore.sh that runs this, once the ADP is downloaded. Run on its own, it
+rewrites the source in place and prints the entry it added. It reads signatures itself rather than
+through codesign, so it runs on Linux as well as on a Mac.
 """
 
 import argparse
@@ -19,9 +20,10 @@ import datetime
 import json
 import pathlib
 import plistlib
-import subprocess
+import struct
 import sys
 import tempfile
+import zipfile
 
 # Every signed app carries these; they say who signed it, not what it can do.
 INFRASTRUCTURE = {
@@ -30,23 +32,73 @@ INFRASTRUCTURE = {
     "get-task-allow",
 }
 
+FAT_MAGICS = {0xCAFEBABE: (20, ">II"), 0xCAFEBABF: (32, ">QQ")}
+MACHO_HEADERS = {0xFEEDFACF: 32, 0xFEEDFACE: 28}
+LC_CODE_SIGNATURE = 0x1D
+SUPERBLOB_MAGIC = 0xFADE0CC0
+ENTITLEMENTS_SLOT = 5
+ENTITLEMENTS_MAGIC = 0xFADE7171
+
 
 def fail(message):
     sys.exit(message)
 
 
+def slices(data):
+    """The Mach-O images of a binary: itself, or each architecture of a universal one."""
+    magic = struct.unpack(">I", data[:4])[0]
+    if magic not in FAT_MAGICS:
+        return [data]
+    size, layout = FAT_MAGICS[magic]
+    count = struct.unpack(">I", data[4:8])[0]
+    images = []
+    for index in range(count):
+        start = 8 + index * size
+        offset, length = struct.unpack(layout, data[start + 8:start + 8 + struct.calcsize(layout)])
+        images.append(data[offset:offset + length])
+    return images
+
+
+def signature_entitlements(image):
+    """The XML entitlements in one Mach-O image's code signature; None when it is unsigned."""
+    header = MACHO_HEADERS.get(struct.unpack("<I", image[:4])[0])
+    if header is None:
+        raise ValueError("not a little-endian Mach-O image")
+    commands = struct.unpack("<I", image[16:20])[0]
+    offset = header
+    for _ in range(commands):
+        command, size = struct.unpack("<II", image[offset:offset + 8])
+        if command == LC_CODE_SIGNATURE:
+            start, length = struct.unpack("<II", image[offset + 8:offset + 16])
+            blob = image[start:start + length]
+            magic, _, count = struct.unpack(">III", blob[:12])
+            if magic != SUPERBLOB_MAGIC:
+                raise ValueError("the code signature is not an embedded signature")
+            for slot in range(count):
+                kind, position = struct.unpack(">II", blob[12 + slot * 8:20 + slot * 8])
+                if kind == ENTITLEMENTS_SLOT:
+                    magic, size = struct.unpack(">II", blob[position:position + 8])
+                    if magic != ENTITLEMENTS_MAGIC:
+                        raise ValueError("the entitlements slot holds something else")
+                    return plistlib.loads(blob[position + 8:position + size])
+            # Signed, with no entitlements: an extension that needs none signs that way.
+            return {}
+        offset += size
+    return None
+
+
 def entitlements(bundle):
     """The entitlements a signed bundle carries, as a dictionary."""
-    result = subprocess.run(
-        ["codesign", "-d", "--entitlements", ":-", str(bundle)],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
-        fail(f"Could not read the entitlements of {bundle.name}: {result.stderr.strip()}")
-    # An extension with no entitlements of its own is normal: it signs with none.
-    if not result.stdout.strip():
-        return {}
-    return plistlib.loads(result.stdout.encode())
+    with (bundle / "Info.plist").open("rb") as handle:
+        executable = bundle / plistlib.load(handle)["CFBundleExecutable"]
+    try:
+        found = [signature_entitlements(image) for image in slices(executable.read_bytes())]
+    except (ValueError, struct.error, plistlib.InvalidFileException) as error:
+        fail(f"Could not read the signature of {bundle.name}: {error}")
+    signed = [item for item in found if item is not None]
+    if not signed:
+        fail(f"{bundle.name} is not signed.")
+    return signed[0]
 
 
 def bundles(payload):
@@ -82,9 +134,17 @@ def usage_descriptions(payload):
 
 
 def unpack(ipa, into):
-    result = subprocess.run(["ditto", "-x", "-k", str(ipa), str(into)], capture_output=True, text=True)
-    if result.returncode != 0:
-        fail(f"Could not unpack {ipa.name}: {result.stderr.strip()}")
+    """An .ipa is a zip archive holding Payload/<name>.app."""
+    try:
+        with zipfile.ZipFile(ipa) as archive:
+            root = into.resolve()
+            for member in archive.infolist():
+                target = (into / member.filename).resolve()
+                if target != root and root not in target.parents:
+                    fail(f"{ipa.name} has an entry outside its folder: {member.filename}")
+            archive.extractall(into)
+    except zipfile.BadZipFile as error:
+        fail(f"Could not unpack {ipa.name}: {error}")
     payload = into / "Payload"
     apps = sorted(payload.glob("*.app")) if payload.exists() else []
     if len(apps) != 1:

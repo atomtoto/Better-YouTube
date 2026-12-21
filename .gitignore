@@ -7,7 +7,7 @@ DerivedData/
 *.xccheckout
 *.xcscmblueprint
 
-# Build output, including the Mac release script's working folders
+# Build output
 build/
 
 # macOS
@@ -24,4 +24,4 @@ BetterYouTube/Config/Detected.xcconfig
 # Resolver: cookies and local env
 resolver/cookies/*.txt
 resolver/.env
-resolver/__pycache__/
+__pycache__/

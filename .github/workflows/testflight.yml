@@ -1,0 +1,58 @@
+name: TestFlight
+
+# Sends a branch (main by default) to TestFlight's internal testers: Actions → TestFlight → Run
+# workflow, or `gh workflow run testflight.yml`. It starts Xcode Cloud's TestFlight workflow — the
+# same build Xcode's Product → Xcode Cloud → Start Build makes — and follows it, so the run here
+# says whether the build made it. Its version is the one main is heading for (the last release,
+# minor + 1), its build number Xcode Cloud's: ci_scripts/ci_post_clone.sh stamps both.
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch to build'
+        default: main
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      XCODE_CLOUD_WORKFLOW: ${{ vars.BY_XCODE_CLOUD_TESTFLIGHT_WORKFLOW || 'TestFlight' }}
+      BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
+      BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
+      BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Start the Xcode Cloud build
+        id: start
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          set -euo pipefail
+          run="$(python3 scripts/asc.py xcode-cloud-start --workflow "$XCODE_CLOUD_WORKFLOW" --branch "$BRANCH")"
+          echo "$run"
+          echo "run=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["id"])' <<< "$run")" >> "$GITHUB_OUTPUT"
+          echo "number=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["number"])' <<< "$run")" >> "$GITHUB_OUTPUT"
+      - name: Follow it
+        env:
+          RUN: ${{ steps.start.outputs.run }}
+        run: python3 scripts/asc.py xcode-cloud-wait --workflow "$XCODE_CLOUD_WORKFLOW" --run "$RUN" --timeout 8400
+      - name: Summary
+        if: always() && steps.start.outputs.run != ''
+        env:
+          BRANCH: ${{ inputs.branch }}
+          NUMBER: ${{ steps.start.outputs.number }}
+          STATUS: ${{ job.status }}
+        run: |
+          {
+              echo "### TestFlight: $(scripts/next-version.sh) ($NUMBER) from $BRANCH — $STATUS"
+              echo
+              echo "Internal testers get it once App Store Connect has processed it (a few minutes)."
+          } >> "$GITHUB_STEP_SUMMARY"
