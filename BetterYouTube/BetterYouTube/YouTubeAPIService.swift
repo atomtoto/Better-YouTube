@@ -476,9 +476,13 @@ actor YouTubeAPIService {
 
     /// One page of search results — one of the day's hundred searches, whichever page it is, which
     /// is why further pages are only ever fetched when asked for.
+    ///
+    /// `now` is what the upload date counts back from. A further page is asked for with the first
+    /// one's, so that both are pages of the same list.
     func search(
         query: String,
         filters: SearchFilters = SearchFilters(),
+        now: Date = Date(),
         maxResults: Int = 25,
         pageToken: String?
     ) async throws -> Page<SearchResult> {
@@ -489,7 +493,7 @@ actor YouTubeAPIService {
             "maxResults": "\(maxResults)"
         ]
         parameters["regionCode"] = Locale.current.youTubeRegionCode
-        parameters.merge(filters.queryItems()) { _, filter in filter }
+        parameters.merge(filters.queryItems(now: now)) { _, filter in filter }
         if let pageToken { parameters["pageToken"] = pageToken }
         let response: YTListResponse<YTSearchItem> = try await request(path: "search", query: parameters)
         let results = response.items.compactMap { item -> SearchResult? in
@@ -534,6 +538,21 @@ actor YouTubeAPIService {
             query: ["part": "snippet,statistics", "id": id]
         )
         return response.items.first.map(Channel.init(resource:))
+    }
+
+    /// Full details for a list of channels, in no particular order. 1 unit per 50.
+    func channels(ids: [String]) async throws -> [Channel] {
+        var channels: [Channel] = []
+        for batch in stride(from: 0, to: ids.count, by: 50).map({ start in
+            Array(ids[start..<min(start + 50, ids.count)])
+        }) {
+            let response: YTListResponse<YTResourceItem> = try await request(
+                path: "channels",
+                query: ["part": "snippet,statistics", "id": batch.joined(separator: ",")]
+            )
+            channels += response.items.map(Channel.init(resource:))
+        }
+        return channels
     }
 
     /// The channel behind an `@handle`, for a pasted or opened channel link. 1 unit.

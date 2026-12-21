@@ -8,8 +8,7 @@ import SwiftUI
 /// group, the field is put on each of its branches — the recent searches, the spinner, the
 /// results — and changing branch took the field, and the keyboard with it, off the screen.
 struct SearchView: View {
-    /// Owned by the root view, which runs searches from links and Siri and puts the field away
-    /// when a link leaves the search tab.
+    /// Owned by the root view, which runs searches from links and Siri.
     @ObservedObject var viewModel: SearchViewModel
     @FocusState private var isFieldFocused: Bool
     #if os(iOS)
@@ -20,19 +19,19 @@ struct SearchView: View {
         SearchScreen(viewModel: viewModel, isFieldFocused: $isFieldFocused)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.appBackground)
-            .searchFocused($isFieldFocused)
             .navigationTitle("Search")
             .searchField(viewModel, placement: fieldPlacement)
+            .searchFocused($isFieldFocused)
             // A search on its way — submitted, a suggestion or a recent search tapped, a filter
             // changed — puts the keyboard away, so the results it brings are not hidden behind it.
-            .onChange(of: viewModel.isSearching) { _, searching in
-                if searching { isFieldFocused = false }
-            }
-            .navigationDestination(for: Channel.self) { ChannelView(channelId: $0.id, initialChannel: $0) }
-            .navigationDestination(item: $viewModel.linkedChannel) { channel in
+            // So does a link being opened.
+            .onChange(of: viewModel.submissions) { isFieldFocused = false }
+            // A channel from the results comes with its title, and one from a pasted link without:
+            // the page loads the rest rather than showing an empty header.
+            .navigationDestination(for: Channel.self) { channel in
                 ChannelView(channelId: channel.id, initialChannel: channel.title.isEmpty ? nil : channel)
             }
-            .navigationDestination(item: $viewModel.linkedPlaylist) { PlaylistDetailView(playlist: $0) }
+            .navigationDestination(for: Playlist.self) { PlaylistDetailView(playlist: $0) }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) { filtersMenu }
             }
@@ -48,9 +47,7 @@ struct SearchView: View {
                 // Ready to type on arrival — unless there is a search to show: results to come back
                 // to, or one already on its way from Siri, Shortcuts or a link, which the keyboard
                 // and its suggestions would only cover.
-                if viewModel.results.isEmpty, !viewModel.isSearching, !viewModel.hasSearched {
-                    isFieldFocused = true
-                }
+                if viewModel.isUntouched { isFieldFocused = true }
             }
     }
 
@@ -67,7 +64,8 @@ struct SearchView: View {
     // MARK: Filters
 
     /// YouTube's filter sheet, as the menu a toolbar holds: each picker is a submenu showing its
-    /// current choice. They narrow the same 100-unit search, so they cost nothing extra.
+    /// current choice. They are part of the search itself, so a narrowed one costs no more than any
+    /// other.
     private var filtersMenu: some View {
         Menu {
             Picker(selection: $viewModel.filters.order) {
@@ -125,10 +123,10 @@ private struct SearchScreen: View {
     }
 
     private var phase: Phase {
-        if viewModel.isSearching && viewModel.results.isEmpty { return .searching }
-        if viewModel.errorMessage != nil && viewModel.results.isEmpty { return .failed }
-        if viewModel.results.isEmpty { return viewModel.hasSearched ? .noResults : .recents }
-        return .results
+        if !viewModel.results.isEmpty { return .results }
+        if viewModel.isSearching || viewModel.isOpeningLink { return .searching }
+        if viewModel.errorMessage != nil { return .failed }
+        return viewModel.hasSearched ? .noResults : .recents
     }
 
     var body: some View {
@@ -145,9 +143,14 @@ private struct SearchScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .transition(.opacity)
         case .failed:
-            ContentUnavailableView("Search Failed", systemImage: "exclamationmark.triangle",
-                                   description: Text(viewModel.errorMessage ?? ""))
-                .transition(.opacity)
+            ContentUnavailableView {
+                Label("Search Failed", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(viewModel.errorMessage ?? "")
+            } actions: {
+                Button("Try Again") { viewModel.runAgain() }
+            }
+            .transition(.opacity)
         case .noResults:
             ContentUnavailableView(
                 "No Results",
@@ -179,9 +182,9 @@ private struct SearchScreen: View {
                     Section {
                         ForEach(recents.terms, id: \.self) { term in
                             // Two buttons side by side rather than one inside the other: nested,
-                            // a tap on the arrow could run the search — 100 quota units — instead
-                            // of putting the text back in the field. A plain style is what lets
-                            // each keep its own part of a list row.
+                            // a tap on the arrow could run the search — one of the day's hundred —
+                            // instead of putting the text back in the field. A plain style is what
+                            // lets each keep its own part of a list row.
                             HStack(spacing: 12) {
                                 Button {
                                     viewModel.search(term: term)
@@ -237,7 +240,7 @@ private struct SearchScreen: View {
 
     // MARK: Results
 
-    /// A further page is another full search's worth of quota, so it is asked for, not scrolled
+    /// A further page is another of the day's hundred searches, so it is asked for, not scrolled
     /// into.
     private var moreResults: some View {
         VStack(spacing: 8) {
@@ -266,12 +269,14 @@ private struct SearchScreen: View {
     private var results: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
+                channelRows(viewModel.topChannels)
+
                 if !viewModel.videos.isEmpty {
                     Text("Videos")
                         .font(.headline)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 440), spacing: 18)], spacing: 24) {
                         ForEach(viewModel.videos) { video in
-                            FeedVideoCard(video: video, onPlay: {
+                            FeedVideoCard(video: video, avatarURL: viewModel.avatars[video.channelId], onPlay: {
                                 player.play(video, upNext: viewModel.videos.after(video))
                             })
                             .videoContextMenu(video)
@@ -279,16 +284,7 @@ private struct SearchScreen: View {
                     }
                 }
 
-                if !viewModel.channels.isEmpty {
-                    Text("Channels")
-                        .font(.headline)
-                    ForEach(viewModel.channels) { channel in
-                        NavigationLink(value: channel) {
-                            ChannelRowView(channel: channel)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+                channelRows(viewModel.otherChannels)
 
                 if viewModel.canLoadMore {
                     moreResults
@@ -296,9 +292,27 @@ private struct SearchScreen: View {
             }
             .padding(Theme.Spacing.gutter)
         }
+        // Each search starts from the top of its results, wherever the last one was left.
+        .id(viewModel.searchID)
         .scrollDismissesKeyboard(.immediately)
         .warmPage()
         .minimizesPlayerBarOnScroll()
+    }
+
+    @ViewBuilder
+    private func channelRows(_ channels: [Channel]) -> some View {
+        if !channels.isEmpty {
+            Text("Channels")
+                .font(.headline)
+            ForEach(channels) { channel in
+                NavigationLink(value: channel) {
+                    ChannelRowView(channel: channel)
+                        // The whole row opens the channel, not only its avatar and its name.
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 }
 
@@ -326,8 +340,7 @@ private struct SearchField: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .searchable(text: $text, isPresented: $viewModel.isPresented, placement: placement,
-                        prompt: "Search or paste a YouTube link")
+            .searchable(text: $text, placement: placement, prompt: "Search or paste a YouTube link")
             .searchSuggestions { suggestions }
             .onSubmit(of: .search) { viewModel.submitOrOpen(text) }
             // Put there by the model rather than typed: a recent search to edit, one asked for by

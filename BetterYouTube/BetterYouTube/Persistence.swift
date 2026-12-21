@@ -467,15 +467,18 @@ final class RecentSearchStore: ObservableObject {
     static let demoStorageKey = "demo_recent_searches"
     private static let limit = 12
 
+    private let defaults: UserDefaults
     private var storageKey: String { DemoMode.isRunning ? Self.demoStorageKey : "recent_searches" }
 
-    private init() {
+    /// The defaults are the app's own unless handed in, which is what the tests do.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         reload()
     }
 
     /// Reads the searches again — the real ones or the demo's, whichever is current.
     func reload() {
-        terms = UserDefaults.standard.stringArray(forKey: storageKey) ?? []
+        terms = defaults.stringArray(forKey: storageKey) ?? []
     }
 
     func record(_ term: String) {
@@ -484,16 +487,16 @@ final class RecentSearchStore: ObservableObject {
         terms.removeAll { $0.caseInsensitiveCompare(trimmed) == .orderedSame }
         terms.insert(trimmed, at: 0)
         if terms.count > Self.limit { terms.removeLast(terms.count - Self.limit) }
-        UserDefaults.standard.set(terms, forKey: storageKey)
+        defaults.set(terms, forKey: storageKey)
     }
 
     func remove(_ term: String) {
         terms.removeAll { $0 == term }
-        UserDefaults.standard.set(terms, forKey: storageKey)
+        defaults.set(terms, forKey: storageKey)
     }
 
     func clear() {
         terms.removeAll()
-        UserDefaults.standard.set(terms, forKey: storageKey)
+        defaults.set(terms, forKey: storageKey)
     }
 }

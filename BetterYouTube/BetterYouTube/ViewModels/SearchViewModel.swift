@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 @MainActor
 final class SearchViewModel: ObservableObject {
@@ -30,25 +30,26 @@ final class SearchViewModel: ObservableObject {
         fieldText = FieldText(text: text, serial: fieldSerial)
     }
 
-    /// Whether the search field is up. Leaving the search tab by a link — a channel opening in
-    /// Home, say — puts it away, or it would stay open over the screen arrived at. Announced only
-    /// when it changes: the field writes it back whenever it is drawn, changed or not.
-    var isPresented = false {
-        willSet { if newValue != isPresented { objectWillChange.send() } }
-    }
+    /// The pages open over the search: a channel from the results, or what a pasted link names.
+    @Published var path = NavigationPath()
     @Published private(set) var results: [SearchResult] = []
+    /// The avatars of the results' channels, by channel ID.
+    @Published private(set) var avatars: [String: URL] = [:]
     @Published private(set) var isSearching = false
     @Published private(set) var hasSearched = false
-    @Published var errorMessage: String?
+    @Published private(set) var errorMessage: String?
     @Published private(set) var isLoadingMore = false
     @Published private(set) var loadMoreError: String?
-    /// Sort order, length and upload date. Changing them re-runs the search on screen, the way
-    /// YouTube's own filter sheet does.
+    /// Whether what a pasted link names is being looked up.
+    @Published private(set) var isOpeningLink = false
+    @Published var linkError: String?
+    /// Goes up each time the field has done its part: a search is on its way, or a link is being
+    /// opened. That is when the keyboard should make way for what comes next.
+    @Published private(set) var submissions = 0
+    /// Sort order, length and upload date. Changing them re-runs the search on screen, or the one
+    /// on its way there, the way YouTube's own filter sheet does.
     @Published var filters = SearchFilters() {
-        didSet {
-            guard filters != oldValue, let lastQuery, hasSearched else { return }
-            run(lastQuery)
-        }
+        didSet { if filters != oldValue { runAgain() } }
     }
 
     /// What YouTube suggests for the text in the field, fetched as you type. Empty when that is
@@ -57,72 +58,103 @@ final class SearchViewModel: ObservableObject {
     /// The text of the search last run, while the field still holds it. Suggestions step aside
     /// for its results until the text is edited again.
     @Published private(set) var submittedQuery: String?
-    /// A channel or playlist opened from a pasted link, which Search pushes onto its own stack.
-    @Published var linkedChannel: Channel?
-    @Published var linkedPlaylist: Playlist?
-    @Published var linkError: String?
 
     /// Whether the field asks YouTube for suggestions as you type. On by default; Settings →
     /// Library turns it off.
-    static let remoteSuggestionsKey = Preferences.Key.searchYouTubeSuggestions.rawValue
+    nonisolated static let remoteSuggestionsKey = Preferences.Key.searchYouTubeSuggestions.rawValue
+
+    nonisolated static var suggestsFromYouTube: Bool {
+        UserDefaults.standard.object(forKey: remoteSuggestionsKey) as? Bool ?? true
+    }
+
+    /// A search as it was asked for. What comes back is only taken while it is still the search on
+    /// screen, and its further pages are asked for just as the first was, whatever has become of
+    /// the field and the filters since.
+    private struct Search {
+        let id: Int
+        let text: String
+        let filters: SearchFilters
+        let date = Date()
+    }
 
     private let service: YouTubeAPIService
     private let recents: RecentSearchStore
+    private let suggest: @Sendable (String) async throws -> [String]
     private var searchTask: Task<Void, Never>?
     private var suggestionTask: Task<Void, Never>?
-    /// The text the results on screen are for, which is what a further page continues.
-    private var lastQuery: String?
+    private var linkTask: Task<Void, Never>?
+    /// The search on screen, or on its way there.
+    private var current: Search?
+    private var nextPageToken: String?
+    /// How many of the results came with the first page.
+    private var firstPageCount = 0
     /// Counts the texts put in the field, so the field hears each one — see `FieldText`.
     private var fieldSerial = 0
-    private var nextPageToken: String?
 
-    init(service: YouTubeAPIService = .shared, recents: RecentSearchStore? = nil) {
+    init(
+        service: YouTubeAPIService = .shared,
+        recents: RecentSearchStore? = nil,
+        suggest: @escaping @Sendable (String) async throws -> [String] = { try await YouTubeSuggestions.fetch(for: $0) }
+    ) {
         self.service = service
         self.recents = recents ?? .shared
+        self.suggest = suggest
     }
 
-    var videos: [Video] {
-        results.compactMap { result -> Video? in
-            if case .video(let video) = result { return video }
-            return nil
-        }
+    var videos: [Video] { results.compactMap(\.video) }
+
+    /// The channels to show above the videos: the first page's, when YouTube puts one before any
+    /// video, as it does when the search is for its name. Further pages only add below, so that
+    /// the list doesn't move under the reader.
+    var topChannels: [Channel] {
+        guard results.first?.channel != nil else { return [] }
+        return results.prefix(firstPageCount).compactMap(\.channel)
     }
 
-    var channels: [Channel] {
-        results.compactMap { result -> Channel? in
-            if case .channel(let channel) = result { return channel }
-            return nil
-        }
+    /// The channels to show after the videos.
+    var otherChannels: [Channel] {
+        let top = Set(topChannels.map(\.id))
+        return results.compactMap(\.channel).filter { !top.contains($0.id) }
     }
 
-    /// More results exist for the search on screen. Each further page is another 100 units, so
-    /// the screen asks for one with a button rather than as you scroll.
+    /// The search on screen, for the list to start from the top with each.
+    var searchID: Int? { current?.id }
+
+    /// More results exist for the search on screen. Each further page is another of the day's
+    /// hundred searches, so the screen asks for one with a button rather than as you scroll.
     var canLoadMore: Bool { nextPageToken != nil }
+
+    /// Nothing asked for yet, and nothing in the field.
+    var isUntouched: Bool { query.isEmpty && current == nil && !isOpeningLink }
 
     /// The query as a YouTube link, if it is one — which Search opens rather than searches for.
     func link(for text: String) -> YouTubeLink? { YouTubeLink(string: text) }
 
-    /// Searching is explicit — `search.list` costs 100 of the 10,000 daily quota units, so it
-    /// runs when you submit, never while you type.
-    func submit(_ text: String) {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        run(trimmed)
-    }
-
-    /// Puts a search in the field and runs it: a recent search tapped here, or one asked for by
-    /// Siri, Shortcuts or a link.
+    /// Puts a text in the field and does with it what the Search key would: a suggestion or a
+    /// recent search tapped here, or one asked for by Siri, Shortcuts or a link.
     func search(term: String) {
         putInField(term)
-        submit(term)
+        submitOrOpen(term)
+    }
+
+    /// Runs the search on screen again, after it failed or under other filters — for what the
+    /// field says now, should it have been edited since.
+    func runAgain() {
+        guard let current else { return }
+        let typed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        run(typed.isEmpty || link(for: typed) != nil ? current.text : typed)
     }
 
     /// What the field's Search key does: opens a pasted link, or searches for the text.
+    ///
+    /// Searching is explicit — there are only so many a day — so it runs when you submit, never
+    /// while you type.
     func submitOrOpen(_ text: String) {
-        if let link = link(for: text) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let link = link(for: trimmed) {
             open(link)
-        } else {
-            submit(text)
+        } else if !trimmed.isEmpty {
+            run(trimmed)
         }
     }
 
@@ -142,41 +174,46 @@ final class SearchViewModel: ObservableObject {
     }
 
     /// The suggestions to offer under the field: the recent searches that match first, then
-    /// YouTube's, without repeating one, and only as many as fit above a phone's keyboard.
+    /// YouTube's. None once the text has been searched for, or when it is a link.
     func suggestions(for text: String, recents terms: [String]) -> [SearchSuggestion] {
         let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !typed.isEmpty, link(for: typed) == nil, submittedQuery == nil else { return [] }
-        let recent = terms
-            .filter { $0.localizedStandardContains(typed) && $0.caseInsensitiveCompare(typed) != .orderedSame }
-            .prefix(3)
-            .map { SearchSuggestion(text: $0, isRecent: true) }
-        let remote = remoteSuggestions
-            .filter { term in
-                term.caseInsensitiveCompare(typed) != .orderedSame
-                    && !recent.contains { $0.text.caseInsensitiveCompare(term) == .orderedSame }
-            }
-            .map { SearchSuggestion(text: $0, isRecent: false) }
-        return Array((recent + remote).prefix(8))
+        return SearchSuggestion.list(for: typed, recents: terms, remote: remoteSuggestions)
     }
 
-    func clear() {
+    private func clear() {
         searchTask?.cancel()
         searchTask = nil
         suggestionTask?.cancel()
         suggestionTask = nil
+        stopOpeningLink()
         setRemoteSuggestions([])
         setSubmittedQuery(nil)
         putInField("")
-        results = []
-        hasSearched = false
-        errorMessage = nil
-        lastQuery = nil
-        nextPageToken = nil
-        loadMoreError = nil
+        current = nil
+        emptyResults()
         // The cancelled search returns without touching state, so this is the only place left
         // to say it stopped — otherwise clearing mid-search leaves a spinner up for good.
         isSearching = false
+    }
+
+    /// Starts Search over, for a library that isn't the one it was used with: a demo begun or
+    /// ended, or the app reset.
+    func reset() {
+        clear()
+        filters = SearchFilters()
+        path = NavigationPath()
+        linkError = nil
+    }
+
+    private func emptyResults() {
+        results = []
+        firstPageCount = 0
+        nextPageToken = nil
+        hasSearched = false
+        errorMessage = nil
         isLoadingMore = false
+        loadMoreError = nil
     }
 
     /// Announce only what actually changes: what the field suggests is drawn again on every one
@@ -190,54 +227,105 @@ final class SearchViewModel: ObservableObject {
     }
 
     func loadMore() async {
-        guard let token = nextPageToken, let lastQuery, !isLoadingMore, !isSearching else { return }
+        guard let search = current, let token = nextPageToken, !isLoadingMore else { return }
         isLoadingMore = true
         loadMoreError = nil
         do {
-            let page = try await service.search(query: lastQuery, filters: filters, pageToken: token)
-            // A new search may have started meanwhile; its first page owns the list now.
-            guard lastQuery == self.lastQuery, !isSearching else { return }
-            let known = Set(results.map(\.id))
-            results += page.items.filter { !known.contains($0.id) }
-            nextPageToken = page.nextPageToken
+            let page = try await service.search(
+                query: search.text, filters: search.filters, now: search.date, pageToken: token
+            )
+            // Another search may have started meanwhile: the list, and the button's spinner, are
+            // that one's now.
+            guard isCurrent(search) else { return }
+            isLoadingMore = false
+            await fillInChannels(of: add(page), for: search)
         } catch {
+            guard isCurrent(search) else { return }
+            isLoadingMore = false
             loadMoreError = error.localizedDescription
         }
-        isLoadingMore = false
     }
 
-    /// A pasted link goes straight to what it names — one unit at most, against the 100 a
-    /// search for it would cost, and exactly the thing that was shared.
+    /// Takes a page into the list, and returns what it added. YouTube gives the same result twice
+    /// now and then, and the list holds each once.
+    private func add(_ page: Page<SearchResult>) -> [SearchResult] {
+        var known = Set(results.map(\.id))
+        let new = page.items.filter { known.insert($0.id).inserted }
+        results += new
+        // A page with nothing new is the end, whatever its token says: going on would spend one
+        // search after another on nothing.
+        nextPageToken = new.isEmpty ? nil : page.nextPageToken
+        return new
+    }
+
+    /// Fills in what a search leaves out: the avatar beside each video, and how many subscribers
+    /// a channel has. 1 unit a page. The results are complete enough without it, so a failure
+    /// goes unsaid.
+    private func fillInChannels(of new: [SearchResult], for search: Search) async {
+        let ids = Set(new.compactMap { $0.channel?.id ?? $0.video?.channelId }.filter { !$0.isEmpty })
+        guard !ids.isEmpty, let found = try? await service.channels(ids: Array(ids)), isCurrent(search)
+        else { return }
+        let channels = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let pictures = channels.compactMapValues(\.thumbnailURL)
+        ChannelAvatarCache.shared.setAvatarURLs(pictures)
+        avatars.merge(pictures) { _, new in new }
+        results = results.map { result in
+            result.channel.flatMap { channels[$0.id] }.map(SearchResult.channel) ?? result
+        }
+    }
+
+    // MARK: - Links
+
+    /// A pasted link goes straight to what it names — one unit at most, against one of the day's
+    /// hundred searches, and exactly the thing that was shared.
     private func open(_ link: YouTubeLink) {
+        stopOpeningLink()
+        submissions += 1
+        isOpeningLink = true
+        linkTask = Task {
+            do {
+                try await follow(link)
+            } catch {
+                if !Task.isCancelled { linkError = error.localizedDescription }
+            }
+            if !Task.isCancelled { isOpeningLink = false }
+        }
+    }
+
+    private func follow(_ link: YouTubeLink) async throws {
         switch link {
         case .video(let id, let start):
-            Task { await PlayerManager.shared.open(videoId: id, startTime: start) }
+            await PlayerManager.shared.open(videoId: id, startTime: start)
         case .playlist(let id):
-            linkedPlaylist = Playlist(id: id, title: "", description: "", thumbnailURL: nil)
+            path.append(Playlist(id: id, title: "", description: "", thumbnailURL: nil))
         case .channel(let id):
-            linkedChannel = Channel(id: id, title: "", description: "", thumbnailURL: nil)
+            path.append(Channel(id: id, title: "", description: "", thumbnailURL: nil))
         case .handle(let handle):
-            Task {
-                do {
-                    if let channel = try await service.channel(handle: handle) {
-                        linkedChannel = channel
-                    } else {
-                        linkError = String(localized: "YouTube has no channel called \(handle).")
-                    }
-                } catch {
-                    linkError = error.localizedDescription
-                }
+            let channel = try await service.channel(handle: handle)
+            // The field was cleared, or something else asked for, while YouTube was looking.
+            guard !Task.isCancelled else { return }
+            if let channel {
+                path.append(channel)
+            } else {
+                linkError = String(localized: "YouTube has no channel called \(handle).")
             }
         }
     }
+
+    private func stopOpeningLink() {
+        linkTask?.cancel()
+        linkTask = nil
+        isOpeningLink = false
+    }
+
+    // MARK: - Suggestions
 
     /// Asks YouTube what people search for that starts this way, once typing pauses. Free of
     /// quota — it is the suggestion service YouTube's own search box uses, not the Data API.
     private func fetchSuggestions(for text: String) {
         suggestionTask?.cancel()
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let enabled = UserDefaults.standard.object(forKey: Self.remoteSuggestionsKey) as? Bool ?? true
-        guard enabled, !trimmed.isEmpty, YouTubeLink(string: trimmed) == nil else {
+        guard Self.suggestsFromYouTube, !trimmed.isEmpty, link(for: trimmed) == nil else {
             setRemoteSuggestions([])
             return
         }
@@ -249,41 +337,65 @@ final class SearchViewModel: ObservableObject {
         suggestionTask = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            let fetched = (try? await YouTubeSuggestions.fetch(for: trimmed)) ?? []
+            let fetched = (try? await suggest(trimmed)) ?? []
             guard !Task.isCancelled else { return }
             setRemoteSuggestions(fetched)
         }
     }
 
+    // MARK: - Searching
+
     private func run(_ text: String) {
-        setSubmittedQuery(text)
-        suggestionTask?.cancel()
-        setRemoteSuggestions([])
         searchTask?.cancel()
-        searchTask = Task { await performSearch(text) }
+        suggestionTask?.cancel()
+        stopOpeningLink()
+        setSubmittedQuery(text)
+        setRemoteSuggestions([])
+        submissions += 1
+        let search = Search(id: submissions, text: text, filters: filters)
+        current = search
+        // The last search's results leave at once. Left up until the new ones came, they passed
+        // for them — and for good when the new search failed, which then never said so.
+        emptyResults()
+        // They are at the bottom of the stack, and a search asked for from outside the app can
+        // find a channel open over them.
+        if !path.isEmpty { path = NavigationPath() }
+        // Said here rather than once the task gets to run: a screen appearing in between would
+        // take Search for unused, and raise the keyboard over the results to come.
+        isSearching = true
+        searchTask = Task { await perform(search) }
     }
 
-    private func performSearch(_ text: String) async {
-        isSearching = true
-        isLoadingMore = false
-        errorMessage = nil
-        loadMoreError = nil
+    private func perform(_ search: Search) async {
         do {
-            let page = try await service.search(query: text, filters: filters, pageToken: nil)
-            guard !Task.isCancelled else { return }
-            results = page.items
-            nextPageToken = page.nextPageToken
-            lastQuery = text
+            let page = try await service.search(
+                query: search.text, filters: search.filters, now: search.date, pageToken: nil
+            )
+            guard isCurrent(search) else { return }
+            isSearching = false
             hasSearched = true
-            recents.record(text)
+            recents.record(search.text)
+            let new = add(page)
+            firstPageCount = new.count
+            await fillInChannels(of: new, for: search)
         } catch {
-            guard !Task.isCancelled else { return }
-            errorMessage = error.localizedDescription
-            nextPageToken = nil
-            lastQuery = text
+            guard isCurrent(search) else { return }
+            isSearching = false
             hasSearched = true
+            errorMessage = error.localizedDescription
         }
-        isSearching = false
+    }
+
+    private func isCurrent(_ search: Search) -> Bool { search.id == current?.id }
+}
+
+private extension SearchResult {
+    var video: Video? {
+        if case .video(let video) = self { video } else { nil }
+    }
+
+    var channel: Channel? {
+        if case .channel(let channel) = self { channel } else { nil }
     }
 }
 
@@ -294,6 +406,22 @@ struct SearchSuggestion: Identifiable, Hashable {
     let isRecent: Bool
 
     var id: String { text }
+
+    /// Up to three recent searches that match, then YouTube's suggestions, as many in all as fit
+    /// above a phone's keyboard. Each is there once, and what is typed already isn't.
+    static func list(for typed: String, recents: [String], remote: [String]) -> [SearchSuggestion] {
+        var offered: Set = [typed.lowercased()]
+        var list: [SearchSuggestion] = []
+        for term in recents where list.count < 3 && term.localizedStandardContains(typed) {
+            guard offered.insert(term.lowercased()).inserted else { continue }
+            list.append(SearchSuggestion(text: term, isRecent: true))
+        }
+        for term in remote where list.count < 8 {
+            guard offered.insert(term.lowercased()).inserted else { continue }
+            list.append(SearchSuggestion(text: term, isRecent: false))
+        }
+        return list
+    }
 }
 
 /// YouTube's search suggestions — the completions its own search box offers.

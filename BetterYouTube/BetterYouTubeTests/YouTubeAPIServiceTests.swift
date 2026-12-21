@@ -478,18 +478,37 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL))
             return
         }
-        let (status, data) = stub.answer(StubRequest(
+        let asked = StubRequest(
             endpoint: url.lastPathComponent,
             query: query,
             authorization: request.value(forHTTPHeaderField: "Authorization")
-        ))
-        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: data)
-        client?.urlProtocolDidFinishLoading(self)
+        )
+        // Off the loading thread, where an answer a test holds back would hold back the others.
+        DispatchQueue.global().async {
+            let (status, data) = stub.answer(asked)
+            let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
+            self.answering.withLock {
+                guard !self.isStopped else { return }
+                self.client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                self.client?.urlProtocol(self, didLoad: data)
+                self.client?.urlProtocolDidFinishLoading(self)
+            }
+        }
     }
 
-    override func stopLoading() {}
+    /// A request given up on mustn't be answered any more, and that is said from another thread.
+    override func stopLoading() { answering.withLock { isStopped = true } }
+
+    private let answering = NSRecursiveLock()
+    private var isStopped = false
+}
+
+/// An answer held back until the test lets it go.
+final class Gate: Sendable {
+    private let semaphore = DispatchSemaphore(value: 0)
+
+    func wait() { semaphore.wait() }
+    func open() { semaphore.signal() }
 }
 
 // MARK: - Canned answers, in the API's own shapes
@@ -546,13 +565,34 @@ enum Fixture {
     }
 
     static func search(videos: [String], channels: [String], next: String?) -> (Int, Data) {
-        let videoItems: [Any] = videos.map { id in
-            ["id": ["kind": "youtube#video", "videoId": id], "snippet": ["title": "Video \(id)", "channelId": "UC1", "channelTitle": "Channel"]]
-        }
-        let channelItems: [Any] = channels.map { id in
-            ["id": ["kind": "youtube#channel", "channelId": id], "snippet": ["title": "Channel \(id)"]]
-        }
-        return page(videoItems + channelItems, next: next)
+        results(videos.map { found(video: $0) } + channels.map { found(channel: $0) }, next: next)
+    }
+
+    /// A page of search results in an order of the test's own, made of `found(…)`.
+    static func results(_ items: [[String: Any]], next: String?) -> (Int, Data) {
+        page(items, next: next)
+    }
+
+    static func found(video id: String, title: String? = nil, channelTitle: String = "Channel") -> [String: Any] {
+        ["id": ["kind": "youtube#video", "videoId": id],
+         "snippet": ["title": title ?? "Video \(id)", "channelId": "UC1", "channelTitle": channelTitle]]
+    }
+
+    static func found(channel id: String, title: String? = nil) -> [String: Any] {
+        ["id": ["kind": "youtube#channel", "channelId": id], "snippet": ["title": title ?? "Channel \(id)"]]
+    }
+
+    /// `uploads` names each channel's uploads playlist too, which only some calls ask for.
+    static func channels(_ ids: [String], uploads: Bool = false) -> (Int, Data) {
+        page(ids.map { id in
+            var channel: [String: Any] = [
+                "id": id,
+                "snippet": ["title": "Channel \(id)", "thumbnails": ["high": ["url": "https://yt3.ggpht.com/\(id)"]]],
+                "statistics": ["subscriberCount": "1200", "videoCount": "34"],
+            ]
+            if uploads { channel["contentDetails"] = ["relatedPlaylists": ["uploads": "UU-\(id)"]] }
+            return channel
+        }, next: nil)
     }
 
     static func playlists(_ ids: [String], next: String?) -> (Int, Data) {

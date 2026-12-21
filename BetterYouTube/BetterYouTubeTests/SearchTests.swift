@@ -1,6 +1,436 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import BetterYouTube
+
+/// Search from the field to the results, over the canned API of `YouTubeAPIServiceTests`: what is
+/// asked for and when, whose answer ends up on screen, and what is left of a search once another,
+/// or a link, has taken its place.
+@MainActor
+struct SearchTests {
+    private let stub = StubAPI()
+    private let scratch: ScratchDefaults
+    private let recents: RecentSearchStore
+    private let search: SearchViewModel
+
+    init() throws {
+        scratch = try ScratchDefaults()
+        recents = RecentSearchStore(defaults: scratch.defaults)
+        search = SearchViewModel(service: stub.service, recents: recents, suggest: { ["\($0) one", "\($0) two"] })
+    }
+
+    // MARK: One search after another
+
+    @Test("a new search takes the last one's results down, and says so when it fails")
+    func failedSecondSearch() async throws {
+        answerSearches { $0.query["q"] == "first" ? Fixture.search(videos: ["v1"], channels: [], next: "P2") : Fixture.error(status: 500, message: "Nope") }
+
+        search.search(term: "first")
+        try await finished()
+        #expect(search.videos.map(\.id) == ["v1"])
+        #expect(search.canLoadMore)
+
+        search.search(term: "second")
+        #expect(search.isSearching)
+        #expect(search.results.isEmpty)
+        #expect(!search.canLoadMore)
+        try await finished()
+        #expect(search.results.isEmpty)
+        #expect(search.errorMessage == "Nope")
+        #expect(recents.terms == ["first"])
+
+        answerSearches { _ in Fixture.search(videos: ["v2"], channels: [], next: nil) }
+        search.runAgain()
+        #expect(search.errorMessage == nil)
+        try await finished()
+        #expect(search.videos.map(\.id) == ["v2"])
+        #expect(asked("search").last?.query["q"] == "second")
+        #expect(recents.terms == ["second", "first"])
+    }
+
+    @Test("of two searches in a row, the last one is answered, whichever comes back first")
+    func overtakenSearch() async throws {
+        let slow = Gate()
+        answerSearches { request in
+            guard request.query["q"] == "slow" else { return Fixture.search(videos: ["fast"], channels: [], next: nil) }
+            slow.wait()
+            return Fixture.search(videos: ["slow"], channels: [], next: nil)
+        }
+
+        search.search(term: "slow")
+        try await until { asked("search").count == 1 }
+        search.search(term: "fast")
+        try await finished()
+        slow.open()
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(search.videos.map(\.id) == ["fast"])
+        #expect(recents.terms == ["fast"])
+    }
+
+    @Test("a filter changed while a search is on its way applies to that search")
+    func filterDuringSearch() async throws {
+        let unfiltered = Gate()
+        answerSearches { request in
+            guard request.query["order"] == nil else { return Fixture.search(videos: ["newest"], channels: [], next: nil) }
+            unfiltered.wait()
+            return Fixture.search(videos: ["best"], channels: [], next: nil)
+        }
+
+        search.search(term: "news")
+        try await until { asked("search").count == 1 }
+        search.filters.order = .date
+        try await finished()
+        unfiltered.open()
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(search.videos.map(\.id) == ["newest"])
+        #expect(asked("search").map(\.query["q"]) == ["news", "news"])
+    }
+
+    @Test("a filter searches for what the field says, unless that is a link")
+    func filterAfterEditing() async throws {
+        answerSearches { _ in Fixture.search(videos: ["v1"], channels: [], next: nil) }
+        search.filters.duration = .long
+        #expect(asked("search").isEmpty)
+
+        search.search(term: "nasa")
+        try await finished()
+        search.typed("nasa moon")
+        search.filters.order = .date
+        try await finished()
+        #expect(asked("search").last?.query["q"] == "nasa moon")
+        #expect(asked("search").last?.query["videoDuration"] == "long")
+
+        search.typed("@NASA")
+        search.filters.order = .viewCount
+        try await finished()
+        #expect(asked("search").last?.query["q"] == "nasa moon")
+    }
+
+    @Test("emptying the field forgets the search, even one on its way")
+    func clearing() async throws {
+        let gate = Gate()
+        answerSearches { _ in
+            gate.wait()
+            return Fixture.search(videos: ["v1"], channels: [], next: nil)
+        }
+
+        search.search(term: "nasa")
+        try await until { asked("search").count == 1 }
+        search.typed("")
+        #expect(!search.isSearching)
+        gate.open()
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(search.results.isEmpty)
+        #expect(!search.hasSearched)
+        #expect(search.isUntouched)
+        #expect(recents.terms.isEmpty)
+    }
+
+    @Test("starting over leaves nothing of the last library's search, and asks for nothing")
+    func reset() async throws {
+        answerSearches { _ in Fixture.search(videos: ["v1"], channels: [], next: "P2") }
+        search.search(term: "nasa")
+        try await finished()
+        search.filters.order = .date
+        try await finished()
+        search.path.append(channel("UC1"))
+
+        search.reset()
+
+        #expect(search.results.isEmpty)
+        #expect(search.filters.isDefault)
+        #expect(search.path.isEmpty)
+        #expect(search.isUntouched)
+        #expect(!search.isSearching)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(asked("search").count == 2)
+    }
+
+    // MARK: Further pages
+
+    @Test("a further page is asked for just as the first was, whatever has changed since")
+    func laterPages() async throws {
+        answerSearches { request in
+            request.query["pageToken"] == nil
+                ? Fixture.search(videos: ["v1", "v2"], channels: [], next: "P2")
+                : Fixture.search(videos: ["v2", "v3", "v3"], channels: [], next: nil)
+        }
+        search.filters.uploadDate = .week
+        search.search(term: "nasa")
+        try await finished()
+        search.typed("nasa moon")
+        // Long enough for "this week" to start at another second.
+        try await Task.sleep(for: .milliseconds(1100))
+        await search.loadMore()
+
+        let pages = asked("search")
+        #expect(pages.count == 2)
+        #expect(pages[1].query["pageToken"] == "P2")
+        #expect(pages[1].query.filter { $0.key != "pageToken" } == pages[0].query)
+        #expect(search.videos.map(\.id) == ["v1", "v2", "v3"])
+        #expect(!search.canLoadMore)
+    }
+
+    @Test("a page with nothing new is the last, whatever its token says")
+    func emptyPage() async throws {
+        answerSearches { _ in Fixture.search(videos: ["v1", "v1"], channels: ["UC2"], next: "MORE") }
+        search.search(term: "nasa")
+        try await finished()
+        #expect(search.results.map(\.id) == ["video-v1", "channel-UC2"])
+        #expect(search.canLoadMore)
+
+        await search.loadMore()
+        #expect(search.results.count == 2)
+        #expect(!search.canLoadMore)
+        #expect(search.loadMoreError == nil)
+    }
+
+    @Test("a further page that comes back after another search has started is dropped")
+    func overtakenPage() async throws {
+        let gate = Gate()
+        answerSearches { request in
+            if request.query["pageToken"] != nil { gate.wait() }
+            return Fixture.search(videos: [request.query["q"]! + (request.query["pageToken"] ?? "")], channels: [], next: "2")
+        }
+        search.search(term: "first")
+        try await finished()
+        async let page: Void = search.loadMore()
+        try await until { asked("search").count == 2 }
+        #expect(search.isLoadingMore)
+
+        search.search(term: "second")
+        #expect(!search.isLoadingMore)
+        try await finished()
+        gate.open()
+        await page
+
+        #expect(search.videos.map(\.id) == ["second"])
+        #expect(search.canLoadMore)
+        #expect(search.loadMoreError == nil)
+    }
+
+    @Test("a further page that fails leaves the results, and can be asked for again")
+    func failedPage() async throws {
+        answerSearches { request in
+            request.query["pageToken"] == nil
+                ? Fixture.search(videos: ["v1"], channels: [], next: "P2")
+                : Fixture.error(status: 500, message: "Nope")
+        }
+        search.search(term: "nasa")
+        try await finished()
+        await search.loadMore()
+        #expect(search.loadMoreError == "Nope")
+        #expect(search.videos.map(\.id) == ["v1"])
+        #expect(search.canLoadMore)
+
+        answerSearches { _ in Fixture.search(videos: ["v2"], channels: [], next: nil) }
+        await search.loadMore()
+        #expect(search.loadMoreError == nil)
+        #expect(search.videos.map(\.id) == ["v1", "v2"])
+    }
+
+    // MARK: What is shown
+
+    @Test("channels come first when YouTube puts one first, and further pages only add below")
+    func channelsFirst() async throws {
+        answerSearches { request in
+            let first = request.query["pageToken"] == nil
+            // The fixture lists its videos first; YouTube puts the channel searched for there.
+            return first
+                ? Fixture.results([Fixture.found(channel: "UC1"), Fixture.found(video: "v1"), Fixture.found(channel: "UC2")], next: "P2")
+                : Fixture.results([Fixture.found(channel: "UC3"), Fixture.found(video: "v2")], next: nil)
+        }
+        search.search(term: "nasa")
+        try await finished()
+        await search.loadMore()
+        #expect(search.topChannels.map(\.id) == ["UC1", "UC2"])
+        #expect(search.videos.map(\.id) == ["v1", "v2"])
+        #expect(search.otherChannels.map(\.id) == ["UC3"])
+
+        answerSearches { _ in Fixture.search(videos: ["v1"], channels: ["UC1"], next: nil) }
+        search.search(term: "moon")
+        try await finished()
+        #expect(search.topChannels.isEmpty)
+        #expect(search.otherChannels.map(\.id) == ["UC1"])
+    }
+
+    @Test("a page of results is given its avatars and subscriber counts, for one unit")
+    func channelDetails() async throws {
+        answerSearches { _ in Fixture.search(videos: ["v1"], channels: ["UC9"], next: nil) }
+        stub.respond(to: "videos") { _ in Fixture.videos(["v1"]) }
+        stub.respond(to: "channels") { _ in Fixture.channels(["UC1", "UC9"]) }
+
+        search.search(term: "nasa")
+        try await until { !search.avatars.isEmpty }
+
+        #expect(asked("channels").map { Set(($0.query["id"] ?? "").split(separator: ",")) } == [["UC1", "UC9"]])
+        #expect(search.avatars["UC1"]?.absoluteString == "https://yt3.ggpht.com/UC1")
+        #expect(search.otherChannels.first?.subscriberCount == 1200)
+        #expect(search.results.map(\.id) == ["video-v1", "channel-UC9"])
+        #expect(stub.charges.map(\.endpoint) == ["search", "videos", "channels"])
+        #expect(stub.charges.allSatisfy { $0.units == 1 })
+    }
+
+    @Test("titles are read as they were written, not as a web page would hold them")
+    func escapedTitles() async throws {
+        // The details that would replace them don't come.
+        answerSearches { _ in
+            Fixture.results([
+                Fixture.found(video: "v1", title: "Tom &amp; Jerry &#39;&quot;&#x41; &lt;3", channelTitle: "R&amp;B"),
+                Fixture.found(channel: "UC1", title: "AT&amp;T &amp;amp; co & more; R&D;")
+            ], next: nil)
+        }
+        search.search(term: "tom")
+        try await finished()
+        #expect(search.videos.first?.title == "Tom & Jerry '\"A <3")
+        #expect(search.videos.first?.channelTitle == "R&B")
+        #expect(search.otherChannels.first?.title == "AT&T &amp; co & more; R&D;")
+    }
+
+    @Test("suggestions are the searches that match, then YouTube's, each once")
+    func suggestions() {
+        let list = SearchSuggestion.list(
+            for: "lo",
+            recents: ["Lo", "lofi", "slow jazz", "colours", "long drive", "nasa"],
+            remote: ["LOFI", "long drive", "lo", "lofi beats", "lofi beats", "a", "b", "c", "d", "e"]
+        )
+        #expect(list.map(\.text) == ["lofi", "slow jazz", "colours", "long drive", "lofi beats", "a", "b", "c"])
+        #expect(list.map(\.isRecent) == [true, true, true, false, false, false, false, false])
+    }
+
+    @Test("suggestions step aside for the results of a search, until its text is edited")
+    func suggestionsAfterSearch() async throws {
+        answerSearches { _ in Fixture.search(videos: ["v1"], channels: [], next: nil) }
+        search.typed("nas")
+        #expect(search.suggestions(for: "nas", recents: ["nasa"]).map(\.text) == ["nasa"])
+        search.search(term: "nasa")
+        #expect(search.suggestions(for: "nasa", recents: ["nasa live"]).isEmpty)
+        search.typed("nasa")
+        #expect(search.suggestions(for: "nasa", recents: ["nasa live"]).isEmpty)
+        search.typed("nasa l")
+        #expect(search.suggestions(for: "nasa l", recents: ["nasa live"]).map(\.text) == ["nasa live"])
+        #expect(search.suggestions(for: "@nasa", recents: ["@nasa live"]).isEmpty)
+    }
+
+    @Test("YouTube is asked for suggestions once typing pauses, and never about a link",
+          .enabled(if: SearchViewModel.suggestsFromYouTube && !DemoMode.isRunning))
+    func remoteSuggestions() async throws {
+        search.typed("n")
+        search.typed("na ")
+        try await until { !search.remoteSuggestions.isEmpty }
+        #expect(search.suggestions(for: "na ", recents: ["Na One"]).map(\.text) == ["Na One", "na two"])
+        search.typed("@nasa")
+        #expect(search.remoteSuggestions.isEmpty)
+    }
+
+    // MARK: Links
+
+    @Test("a link is opened, never searched for, wherever it comes from")
+    func links() async throws {
+        let id = "UCBR8-60-B28hp2BmDPdntcQ"
+        stub.respond(to: "channels") { _ in Fixture.channels(["UC7"]) }
+
+        search.search(term: "https://www.youtube.com/channel/\(id)")
+        #expect(search.submissions == 1)
+        try await opened()
+        #expect(search.path == NavigationPath([channel(id)]))
+
+        search.submitOrOpen(" @NASA\n")
+        #expect(search.submissions == 2)
+        #expect(search.isOpeningLink)
+        try await opened()
+        #expect(asked("channels").map(\.query["forHandle"]) == ["@NASA"])
+        #expect(search.path.count == 2)
+        #expect(asked("search").isEmpty)
+        #expect(recents.terms.isEmpty)
+    }
+
+    @Test("a handle nobody has is said to be unknown")
+    func unknownHandle() async throws {
+        stub.respond(to: "channels") { _ in Fixture.channels([]) }
+        search.submitOrOpen("@nobody")
+        try await opened()
+        #expect(search.linkError?.contains("@nobody") == true)
+        #expect(search.path.isEmpty)
+    }
+
+    @Test("a link given up on while it is looked up opens nothing")
+    func abandonedLink() async throws {
+        let gate = Gate()
+        stub.respond(to: "channels") { _ in
+            gate.wait()
+            return Fixture.channels(["UC7"])
+        }
+        answerSearches { _ in Fixture.search(videos: ["v1"], channels: [], next: nil) }
+
+        search.submitOrOpen("@NASA")
+        try await until { asked("channels").count == 1 }
+        search.search(term: "moon")
+        #expect(!search.isOpeningLink)
+        try await finished()
+        gate.open()
+        try await Task.sleep(for: .milliseconds(100))
+
+        #expect(search.path.isEmpty)
+        #expect(search.linkError == nil)
+        #expect(search.videos.map(\.id) == ["v1"])
+    }
+
+    @Test("a search closes the pages open over its results")
+    func searchUnderAPage() async throws {
+        answerSearches { _ in Fixture.search(videos: ["v1"], channels: [], next: nil) }
+        search.path.append(channel("UC1"))
+        search.search(term: "nasa")
+        #expect(search.path.isEmpty)
+        try await finished()
+    }
+
+    // MARK: Recent searches
+
+    @Test("recent searches keep the last dozen, newest first, each once")
+    func recentSearches() {
+        for number in 1...14 { recents.record("search \(number)") }
+        recents.record("  Search 10 ")
+        recents.record("   ")
+        #expect(recents.terms.count == 12)
+        #expect(recents.terms.prefix(2) == ["Search 10", "search 14"])
+        recents.remove("search 14")
+        #expect(RecentSearchStore(defaults: scratch.defaults).terms == recents.terms)
+        recents.clear()
+        #expect(RecentSearchStore(defaults: scratch.defaults).terms.isEmpty)
+    }
+
+    // MARK: Helpers
+
+    /// Answers every search with `responder`. Without a stub of their own, the calls that fill the
+    /// results in fail, which the results must survive.
+    private func answerSearches(_ responder: @escaping StubAPI.Responder) {
+        stub.respond(to: "search", with: responder)
+    }
+
+    private func asked(_ endpoint: String) -> [StubRequest] {
+        stub.requests.filter { $0.endpoint == endpoint }
+    }
+
+    private func channel(_ id: String) -> Channel {
+        Channel(id: id, title: "", description: "", thumbnailURL: nil)
+    }
+
+    private func finished() async throws { try await until { !search.isSearching } }
+    private func opened() async throws { try await until { !search.isOpeningLink } }
+
+    /// Waits for the engine to get somewhere: it works in tasks of its own.
+    private func until(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while !condition() {
+            try #require(ContinuousClock.now < deadline, "nothing happened")
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+}
 
 /// What a search says of the reader and of the text typed, and what comes back in return.
 struct SearchTextTests {

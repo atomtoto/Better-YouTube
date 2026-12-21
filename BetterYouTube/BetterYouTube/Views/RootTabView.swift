@@ -8,8 +8,8 @@ struct RootTabView: View {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var notificationStore: NotificationStore
     // No player here: see `PlayerLayer`.
-    /// Search's state, held here so links and Siri can run a search, leaving the search tab can put
-    /// its field away, and a search survives switching sections on a Mac.
+    /// Search's state, held here so links and Siri can run a search, and a search survives
+    /// switching sections on a Mac.
     @StateObject private var search = SearchViewModel()
     @State private var showsOnboarding = false
     /// The screen's safe area — the camera's side and the home indicator's strip. The player,
@@ -58,12 +58,8 @@ struct RootTabView: View {
         .onAppear {
             presentOnboardingIfNeeded()
         }
-        .onChange(of: router.selectedTab) { _, tab in
-            if tab != .search { search.isPresented = false }
-        }
         .onChange(of: demo.isActive) { _, active in
-            search.clear()
-            router.homePath = NavigationPath()
+            startOver()
             if active { showsOnboarding = false }
         }
         // Ending a demo with nothing set up brings the welcome back.
@@ -71,6 +67,7 @@ struct RootTabView: View {
             if !completed { presentOnboardingIfNeeded() }
         }
         .onChange(of: reset.generation) { _, _ in
+            startOver()
             hasStartedOnboarding = true
             hasCompletedOnboarding = false
             showsOnboarding = true
@@ -111,6 +108,13 @@ struct RootTabView: View {
             }
         }
         #endif
+    }
+
+    /// Closes what was opened in a library that is gone: the demo's, the one it stood in for, or
+    /// the one just erased.
+    private func startOver() {
+        search.reset()
+        router.homePath = NavigationPath()
     }
 
     private func presentOnboardingIfNeeded() {
@@ -231,7 +235,7 @@ private struct SectionScreen: View {
         case .home:
             NavigationStack(path: $router.homePath) { HomeView() }
         case .search:
-            NavigationStack { SearchView(viewModel: search) }
+            SearchStack(search: search)
                 #if os(iOS)
                 // Rebuilt when its field moves between the bottom and the title: moved in place,
                 // the field under the title was drawn without its capsule.
@@ -242,6 +246,17 @@ private struct SectionScreen: View {
         case .settings:
             NavigationStack { SettingsView() }
         }
+    }
+}
+
+/// Search and the pages open over it, which the model keeps: a search closes them, and a link
+/// pasted in the field opens one. A view of its own because it watches the model for that, which
+/// changes all through a search: only this is drawn again then, and not the tab view around it.
+private struct SearchStack: View {
+    @ObservedObject var search: SearchViewModel
+
+    var body: some View {
+        NavigationStack(path: $search.path) { SearchView(viewModel: search) }
     }
 }
 
