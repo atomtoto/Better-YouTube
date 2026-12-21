@@ -175,7 +175,13 @@ struct PlayerContainerView: View {
         }
         #endif
         .onChange(of: player.isExpanded) { _, expanded in
-            if !expanded { expandedScrollOffset = 0 }
+            if expanded {
+                // A video opened with a field in use — Search's, or a list's filter — came up with
+                // the keyboard over it.
+                Platform.putKeyboardAway()
+            } else {
+                expandedScrollOffset = 0
+            }
         }
         .onChange(of: player.currentVideo?.id) { _, _ in
             expandedScrollOffset = 0

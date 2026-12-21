@@ -101,6 +101,15 @@ enum Platform {
         #endif
     }
 
+    /// Puts the keyboard away, whichever field has it: SwiftUI only takes the focus from a field it
+    /// was told of. A Mac has no keyboard on screen to be in the way.
+    @MainActor
+    static func putKeyboardAway() {
+        #if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
+    }
+
     /// Takes the user to wherever notification permission is granted, which is the only place
     /// it can be granted from once it has been refused.
     @MainActor
