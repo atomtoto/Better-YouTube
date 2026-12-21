@@ -374,14 +374,27 @@ struct HomeView: View {
         }
     }
 
+    @ViewBuilder
     private var emptyState: some View {
-        ContentUnavailableView(
-            auth.isSignedIn ? "Nothing New Yet" : "Your Feed Lives Here",
-            systemImage: "sparkles.tv",
-            description: Text(auth.isSignedIn
-                ? "Watch a few videos and this feed will fill up with more from the channels you spend time on."
-                : "Sign in with Google in Settings to see your subscriptions, or search for something to get started.")
-        )
+        if let message = viewModel.errorMessage {
+            ContentUnavailableView {
+                Label("Couldn't Load Videos", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+            } actions: {
+                Button("Try Again") {
+                    Task { await refresh(force: true) }
+                }
+            }
+        } else {
+            ContentUnavailableView(
+                auth.isSignedIn ? "Nothing New Yet" : "Your Feed Lives Here",
+                systemImage: "sparkles.tv",
+                description: Text(auth.isSignedIn
+                    ? "Watch a few videos and this feed will fill up with more from the channels you spend time on."
+                    : "Sign in with Google in Settings to see your subscriptions, or search for something to get started.")
+            )
+        }
     }
 
     private var placeholderFeed: some View {

@@ -5,8 +5,11 @@ final class ChannelViewModel: ObservableObject {
     @Published private(set) var channel: Channel?
     @Published private(set) var videos: [Video] = []
     @Published private(set) var isLoading = false
+    /// Whether the channel and its latest uploads have both come. Until then there is no telling
+    /// a channel without videos from one still loading.
+    @Published private(set) var hasLoaded = false
     @Published private(set) var isLoadingMore = false
-    @Published var errorMessage: String?
+    @Published private(set) var errorMessage: String?
     @Published private(set) var loadMoreError: String?
     /// Whether the signed-in account follows this channel.
     enum Subscription: Equatable {
@@ -49,12 +52,15 @@ final class ChannelViewModel: ObservableObject {
         do {
             async let channelResult = service.channel(id: channelId)
             async let videosResult = service.videos(byChannel: channelId, pageToken: nil)
-            channel = try await channelResult
+            guard let found = try await channelResult else { throw APIError.notFound }
+            channel = found
             let page = try await videosResult
             videos = page.items
             nextPageToken = page.nextPageToken
+            hasLoaded = true
         } catch {
-            errorMessage = error.localizedDescription
+            // Left before the answer came, the page asks again when it is come back to.
+            if !Task.isCancelled { errorMessage = error.localizedDescription }
         }
         isLoading = false
     }

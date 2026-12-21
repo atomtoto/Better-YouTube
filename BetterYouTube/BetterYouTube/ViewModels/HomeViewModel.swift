@@ -28,7 +28,8 @@ final class HomeViewModel: ObservableObject {
     @Published private(set) var pendingNotInterestedIDs: Set<String> = []
     /// Why YouTube's own feed is empty, in words the screen can show.
     @Published private(set) var youTubeIssue: String?
-    @Published var errorMessage: String?
+    /// Why the app's own two feeds couldn't be read, for the screen to say when they are empty.
+    @Published private(set) var errorMessage: String?
     /// Set the first time you choose a segment yourself, so the default below only ever applies
     /// to a screen you haven't touched.
     private(set) var hasPickedFeed = false
@@ -43,6 +44,10 @@ final class HomeViewModel: ObservableObject {
     private var lastLoaded: Date?
     private var lastLoadedSignedIn = false
     private var lastLoadedYouTube: Date?
+    /// The load of the app's own feeds under way, and the sign-in state it is for.
+    private var feedsLoad: (signedIn: Bool, task: Task<Void, Never>)?
+    /// Why a call for recommendations failed, in the load under way. See `picks`.
+    private var picksFailure: String?
     private var youTubeLoad: Task<Void, Never>?
     private var restoredFeedGeneration: UUID?
     private var excludedYouTubeIDs: Set<String> = []
@@ -207,7 +212,14 @@ final class HomeViewModel: ObservableObject {
     }
 
     func load(isSignedIn: Bool, library: LibraryStore, force: Bool = false) async {
-        guard !isLoading else { return }
+        // The view's task restarts when another segment is chosen, and it used to take the load
+        // under way with it: both feeds stayed empty, with nothing left to fill them. The load is
+        // shared instead, like YouTube's own feed above. One for the other sign-in state is
+        // waited for, then made again for this one.
+        while let feedsLoad {
+            await feedsLoad.task.value
+            if feedsLoad.signedIn == isSignedIn { return }
+        }
         if !force,
            let lastLoaded,
            lastLoadedSignedIn == isSignedIn,
@@ -216,8 +228,16 @@ final class HomeViewModel: ObservableObject {
             return
         }
 
+        let task = Task { await loadFeeds(isSignedIn: isSignedIn, library: library) }
+        feedsLoad = (isSignedIn, task)
+        await task.value
+    }
+
+    private func loadFeeds(isSignedIn: Bool, library: LibraryStore) async {
+        defer { feedsLoad = nil }
         isLoading = true
         errorMessage = nil
+        picksFailure = nil
         // What is on screen belongs to the other sign-in state, and nothing below may keep it.
         if lastLoadedSignedIn != isSignedIn {
             recommended = []
@@ -249,6 +269,7 @@ final class HomeViewModel: ObservableObject {
         }
 
         await loadRecommendations(library: library, subscriptions: subscriptions, affinity: affinity)
+        if errorMessage == nil, recommended.isEmpty { errorMessage = picksFailure }
         await loadAvatars(for: recommended + subscriptionVideos, subscriptions: subscriptions)
 
         lastLoaded = Date()
@@ -307,14 +328,29 @@ final class HomeViewModel: ObservableObject {
     private func youTubePicks(history: [Video]) async -> [Video] {
         let categories = Self.topCategories(in: history)
         guard !categories.isEmpty else {
-            return (try? await service.trendingVideos(maxResults: 20)) ?? []
+            return await picks { try await service.trendingVideos(maxResults: 20) }
         }
 
-        var picks: [Video] = []
+        var videos: [Video] = []
         for category in categories {
-            picks += (try? await service.trendingVideos(categoryId: category, maxResults: 10)) ?? []
+            videos += await picks { try await service.trendingVideos(categoryId: category, maxResults: 10) }
         }
-        return picks
+        return videos
+    }
+
+    /// What a call for recommendations brings, or nothing: the feed is made of several, and does
+    /// without one that fails. Why it failed is kept, for a feed left empty to say — unless it is
+    /// that YouTube has no such chart, or that nothing is set up to ask it with, for which Home has
+    /// a welcome of its own.
+    private func picks(_ call: () async throws -> [Video]) async -> [Video] {
+        do {
+            return try await call()
+        } catch APIError.notFound, APIError.missingCredentials {
+            return []
+        } catch {
+            picksFailure = error.localizedDescription
+            return []
+        }
     }
 
     /// Fresh uploads from the channels this account spends its time on, newest and closest
@@ -335,7 +371,7 @@ final class HomeViewModel: ObservableObject {
             .map(\.key)
         guard !seeds.isEmpty else { return [] }
 
-        let candidates = (try? await service.videos(fromChannels: Array(seeds), perChannel: 4)) ?? []
+        let candidates = await picks { try await service.videos(fromChannels: Array(seeds), perChannel: 4) }
 
         return candidates
             .filter { !watched.contains($0.id) }

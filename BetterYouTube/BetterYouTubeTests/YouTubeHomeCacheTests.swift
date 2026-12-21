@@ -68,6 +68,56 @@ struct YouTubeHomeCacheTests {
         let later = HomeViewModel(service: stub.service, cache: cache, now: now.addingTimeInterval(24 * 60 * 60))
         #expect(later.recommended.isEmpty)
     }
+
+    @Test("Home's feeds go on loading when the view that asked for them has asked again")
+    @MainActor
+    func loadOutlivesTheTask() async throws {
+        let stub = StubAPI()
+        let gate = Gate()
+        stub.respond(to: "videos") { _ in
+            gate.wait()
+            return Fixture.videos(["v1", "v2"])
+        }
+        let home = HomeViewModel(service: stub.service, cache: nil)
+        let library = LibraryStore(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+
+        // Choosing another segment gives up on the task under way, and starts one more.
+        let first = Task { await home.load(isSignedIn: false, library: library) }
+        while stub.requests.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        first.cancel()
+        async let second: Void = home.load(isSignedIn: false, library: library)
+        gate.open()
+        await second
+
+        #expect(home.recommended.map(\.id) == ["v1", "v2"])
+        #expect(!home.isLoading)
+        #expect(home.errorMessage == nil)
+        #expect(stub.requests.filter { $0.endpoint == "videos" }.count == 1)
+    }
+
+    @Test("a home feed left empty says why, until there is something to show")
+    @MainActor
+    func emptyFeedSaysWhy() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "videos") { _ in Fixture.error(status: 500, message: "Nope") }
+        let home = HomeViewModel(service: stub.service, cache: nil)
+        let library = LibraryStore(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+
+        await home.load(isSignedIn: false, library: library)
+        #expect(home.recommended.isEmpty)
+        #expect(home.errorMessage == "Nope")
+
+        stub.respond(to: "videos") { _ in Fixture.videos(["v1"]) }
+        await home.load(isSignedIn: false, library: library, force: true)
+        #expect(home.recommended.map(\.id) == ["v1"])
+        #expect(home.errorMessage == nil)
+
+        // The feed on screen is better than a reason for not having another.
+        stub.respond(to: "videos") { _ in Fixture.error(status: 500, message: "Nope") }
+        await home.load(isSignedIn: false, library: library, force: true)
+        #expect(home.recommended.map(\.id) == ["v1"])
+        #expect(home.errorMessage == nil)
+    }
 }
 
 struct ActiveChannelTests {

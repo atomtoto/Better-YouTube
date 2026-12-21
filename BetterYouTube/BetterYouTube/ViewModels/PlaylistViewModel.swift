@@ -42,7 +42,7 @@ final class PlaylistViewModel: ObservableObject {
         do {
             if YouTubeWebSession.shared.isSignedIn {
                 // The website hands back the whole list, saved and private playlists included.
-                videos = try await YouTubeWebPlaylistService.shared.videos(inPlaylist: playlist.id)
+                videos = Self.eachOnce(try await YouTubeWebPlaylistService.shared.videos(inPlaylist: playlist.id))
                 nextPageToken = nil
             } else {
                 try await loadFirstPage()
@@ -66,8 +66,7 @@ final class PlaylistViewModel: ObservableObject {
         loadMoreError = nil
         do {
             let page = try await service.videos(inPlaylist: playlist.id, pageToken: token)
-            let known = Set(videos.map(\.id))
-            videos += page.items.filter { !known.contains($0.id) }
+            videos = Self.eachOnce(videos + page.items)
             nextPageToken = page.nextPageToken
         } catch {
             loadMoreError = error.localizedDescription
@@ -92,8 +91,15 @@ final class PlaylistViewModel: ObservableObject {
 
     private func loadFirstPage() async throws {
         let page = try await service.videos(inPlaylist: playlist.id, pageToken: nil)
-        videos = page.items
+        videos = Self.eachOnce(page.items)
         nextPageToken = page.nextPageToken
+    }
+
+    /// A playlist can hold the same video more than once, and a list on screen can't: it goes by
+    /// the video, and draws the wrong row for one it finds twice.
+    private static func eachOnce(_ videos: [Video]) -> [Video] {
+        var known: Set<String> = []
+        return videos.filter { known.insert($0.id).inserted }
     }
 
     /// Fills in what the website's page doesn't say: when each video was published, and how many

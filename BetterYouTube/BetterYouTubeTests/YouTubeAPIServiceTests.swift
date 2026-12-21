@@ -309,7 +309,81 @@ struct YouTubeAPIServiceTests {
         #expect(unrenewed.requests.count == 1)
     }
 
-    // MARK: Channel playlists
+    // MARK: A channel's page
+
+    @Test("a channel whose videos don't come says why, keeps its header, and can be asked for again")
+    @MainActor
+    func channelVideosFail() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "channels") { _ in Fixture.channels(["UC1"], uploads: true) }
+        stub.respond(to: "playlistItems") { _ in Fixture.error(status: 500, message: "Nope") }
+        let viewModel = ChannelViewModel(channelId: "UC1", service: stub.service)
+
+        await viewModel.load()
+        #expect(viewModel.channel?.title == "Channel UC1")
+        #expect(viewModel.errorMessage == "Nope")
+        #expect(!viewModel.hasLoaded)
+
+        stub.respond(to: "playlistItems") { _ in Fixture.playlistItems(["a1"], next: nil) }
+        await viewModel.load()
+        #expect(viewModel.videos.map(\.id) == ["a1"])
+        #expect(viewModel.errorMessage == nil)
+        #expect(viewModel.hasLoaded)
+    }
+
+    @Test("a channel that has never uploaded anything has no videos, and nothing wrong with it")
+    @MainActor
+    func channelWithoutUploads() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "channels") { _ in Fixture.channels(["UC1"], uploads: true) }
+        stub.respond(to: "playlistItems") { _ in Fixture.error(status: 404, message: "The playlist identified with the request's playlistId parameter cannot be found.", reason: "playlistNotFound") }
+        let viewModel = ChannelViewModel(channelId: "UC1", service: stub.service)
+
+        await viewModel.load()
+        #expect(viewModel.hasLoaded)
+        #expect(viewModel.videos.isEmpty)
+        #expect(viewModel.errorMessage == nil)
+    }
+
+    @Test("a channel nobody has is said not to exist")
+    @MainActor
+    func unknownChannel() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "channels") { _ in Fixture.channels([]) }
+        let viewModel = ChannelViewModel(channelId: "UC0", service: stub.service)
+
+        await viewModel.load()
+        #expect(viewModel.channel == nil)
+        #expect(!viewModel.hasLoaded)
+        #expect(viewModel.errorMessage == APIError.notFound.localizedDescription)
+    }
+
+    @Test("a channel left while it loads has nothing to say, and loads when it is come back to")
+    @MainActor
+    func channelLeftEarly() async throws {
+        let stub = StubAPI()
+        let gate = Gate()
+        stub.respond(to: "channels") { _ in
+            gate.wait()
+            return Fixture.channels(["UC1"], uploads: true)
+        }
+        stub.respond(to: "playlistItems") { _ in Fixture.playlistItems(["a1"], next: nil) }
+        let viewModel = ChannelViewModel(channelId: "UC1", service: stub.service)
+
+        let visit = Task { await viewModel.load() }
+        while stub.requests.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+        visit.cancel()
+        await visit.value
+        #expect(viewModel.errorMessage == nil)
+        #expect(!viewModel.hasLoaded)
+        #expect(!viewModel.isLoading)
+
+        gate.open()
+        gate.open()
+        stub.respond(to: "channels") { _ in Fixture.channels(["UC1"], uploads: true) }
+        await viewModel.load()
+        #expect(viewModel.videos.map(\.id) == ["a1"])
+    }
 
     @Test("a channel's playlists page through with their counts")
     @MainActor
@@ -662,6 +736,22 @@ struct PlaylistDetailsTests {
         #expect(viewModel.videos[0].viewCount == 1234)
         #expect(viewModel.videos[1].viewCount == nil)
         #expect(viewModel.videos[1].title == "Video gone")
+    }
+
+    @Test("A video the playlist holds twice is listed once, on one page or over two")
+    func listsEachVideoOnce() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "playlistItems") { request in
+            request.query["pageToken"] == nil
+                ? Fixture.playlistItems(["a1", "a2", "a1"], next: "P2")
+                : Fixture.playlistItems(["a2", "a3", "a3"], next: nil)
+        }
+        let viewModel = PlaylistViewModel(playlist: playlist, service: stub.service)
+        await viewModel.load()
+        #expect(viewModel.videos.map(\.id) == ["a1", "a2"])
+        await viewModel.loadMore()
+        #expect(viewModel.videos.map(\.id) == ["a1", "a2", "a3"])
+        #expect(!viewModel.canLoadMore)
     }
 
     private var playlist: Playlist {

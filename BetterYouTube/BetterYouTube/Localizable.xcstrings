@@ -2731,6 +2731,22 @@
         }
       }
     },
+    "Couldn't Load Videos" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger les vidéos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar los vídeos"
+          }
+        }
+      }
+    },
     "Couldn't Open Link" : {
       "localizations" : {
         "fr" : {

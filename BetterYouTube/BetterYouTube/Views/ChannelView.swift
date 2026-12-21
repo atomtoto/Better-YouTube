@@ -30,16 +30,10 @@ struct ChannelView: View {
 
     var body: some View {
         Group {
-            if viewModel.isLoading && channel == nil {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let message = viewModel.errorMessage, channel == nil {
-                ContentUnavailableView("Couldn't Load Channel", systemImage: "exclamationmark.triangle", description: Text(message))
-            } else {
+            if let channel {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 20) {
-                        if let channel {
-                            ChannelHeaderView(channel: channel)
-                        }
+                        ChannelHeaderView(channel: channel)
 
                         if !isOwnChannel {
                             subscribeButton
@@ -62,6 +56,10 @@ struct ChannelView: View {
                 }
                 .minimizesPlayerBarOnScroll()
                 .warmPage()
+            } else if let message = viewModel.errorMessage {
+                loadFailed("Couldn't Load Channel", message)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .navigationTitle(channel?.title ?? String(localized: "Channel"))
@@ -83,7 +81,7 @@ struct ChannelView: View {
             }
         }
         .task {
-            if viewModel.channel == nil { await viewModel.load() }
+            if !viewModel.hasLoaded { await viewModel.load() }
         }
         .task(id: auth.isSignedIn) {
             // A unit saved: nobody subscribes to their own channel.
@@ -120,21 +118,23 @@ struct ChannelView: View {
     @ViewBuilder
     private var videos: some View {
         if viewModel.videos.isEmpty {
-            if viewModel.isLoading {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-            } else if viewModel.errorMessage == nil {
+            if let message = viewModel.errorMessage {
+                loadFailed("Couldn't Load Videos", message)
+            } else if viewModel.hasLoaded {
                 // Most people's own channel, opened from Library, has never uploaded anything.
                 ContentUnavailableView(
                     "No Videos",
                     systemImage: "play.rectangle",
                     description: Text("This channel hasn't uploaded any videos.")
                 )
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
             }
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 440), spacing: 18)], spacing: 24) {
                 ForEach(viewModel.videos) { video in
-                    FeedVideoCard(video: video, linksToChannel: false, onPlay: {
+                    FeedVideoCard(video: video, avatarURL: channel?.thumbnailURL, linksToChannel: false, onPlay: {
                         player.play(video, upNext: viewModel.videos.after(video))
                     })
                     .videoContextMenu(video)
@@ -149,6 +149,18 @@ struct ChannelView: View {
                 ) {
                     await viewModel.loadMore()
                 }
+            }
+        }
+    }
+
+    private func loadFailed(_ title: LocalizedStringKey, _ message: String) -> some View {
+        ContentUnavailableView {
+            Label(title, systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(message)
+        } actions: {
+            Button("Try Again") {
+                Task { await viewModel.load() }
             }
         }
     }

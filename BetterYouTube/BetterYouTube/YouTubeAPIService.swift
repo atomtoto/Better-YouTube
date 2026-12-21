@@ -735,7 +735,12 @@ actor YouTubeAPIService {
     /// One page of a channel's uploads, newest first, read through its uploads playlist.
     func videos(byChannel channelId: String, maxResults: Int = 30, pageToken: String?) async throws -> Page<Video> {
         guard let uploads = try await uploadsPlaylistId(for: channelId) else { return Page(items: [], nextPageToken: nil) }
-        return try await videos(inPlaylist: uploads, maxResults: maxResults, pageToken: pageToken)
+        do {
+            return try await videos(inPlaylist: uploads, maxResults: maxResults, pageToken: pageToken)
+        } catch APIError.notFound {
+            // The playlist of a channel that has never uploaded anything is named but isn't there.
+            return Page(items: [], nextPageToken: nil)
+        }
     }
 
     /// One page of the playlists a channel has made public, newest first. 1 unit.
