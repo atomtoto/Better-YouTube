@@ -79,16 +79,19 @@ struct WatchSearchView: View {
     @EnvironmentObject private var bridge: WatchBridge
     @State private var query = ""
     @State private var results: [WatchSearchEntry] = []
+    @State private var searchTask: Task<Void, Never>?
     @State private var isLoading = false
+    @State private var foundNothing = false
     @State private var errorMessage: String?
 
     var body: some View {
         List {
             TextField("Video or channel", text: $query)
-                .onSubmit { Task { await search() } }
-            Button("Search", systemImage: "magnifyingglass") { Task { await search() } }
+                .onSubmit { search() }
+            Button("Search", systemImage: "magnifyingglass") { search() }
                 .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isLoading)
             if isLoading { ProgressView() }
+            if foundNothing { Text("No Results").foregroundStyle(.secondary) }
             if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(.secondary) }
             ForEach(results) { result in
                 switch result {
@@ -105,13 +108,28 @@ struct WatchSearchView: View {
         .navigationTitle("Search")
     }
 
-    private func search() async {
+    /// Searches for what the field says. The last search's results leave at once, and so does its
+    /// answer if that was still to come: either would pass for this one's.
+    private func search() {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else { return }
+        searchTask?.cancel()
+        results = []
+        foundNothing = false
+        errorMessage = nil
         isLoading = true
-        defer { isLoading = false }
-        do { results = try await WatchCatalogue.shared.search(term, apiKey: bridge.apiKey); errorMessage = nil }
-        catch { errorMessage = error.localizedDescription }
+        searchTask = Task {
+            do {
+                let found = try await WatchCatalogue.shared.search(term, apiKey: bridge.apiKey)
+                guard !Task.isCancelled else { return }
+                results = found
+                foundNothing = found.isEmpty
+            } catch {
+                guard !Task.isCancelled else { return }
+                errorMessage = error.localizedDescription
+            }
+            isLoading = false
+        }
     }
 }
 

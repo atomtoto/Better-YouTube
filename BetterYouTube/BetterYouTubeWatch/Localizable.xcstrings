@@ -273,6 +273,22 @@
         }
       }
     },
+    "No Results" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun résultat"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin resultados"
+          }
+        }
+      }
+    },
     "No saved videos." : {
       "localizations" : {
         "fr" : {
