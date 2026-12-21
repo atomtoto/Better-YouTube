@@ -66,6 +66,18 @@ struct PlaybackOptionsTests {
         #expect(options.chapters.count == 2)
     }
 
+    @Test("Highest asks for the best quality on offer, 4K included; Auto asks for nothing")
+    func qualityPreference() {
+        let qualities = [
+            PlaybackChoice(id: "hd2160", title: "2160p"),
+            PlaybackChoice(id: "hd1080", title: "1080p"),
+            PlaybackChoice(id: "hd720", title: "720p"),
+        ]
+        #expect(VideoQualityPreference.highest.quality(among: qualities) == "hd2160")
+        #expect(VideoQualityPreference.highest.quality(among: []) == nil)
+        #expect(VideoQualityPreference.automatic.quality(among: qualities) == nil)
+    }
+
     @Test("Holding to speed up doesn't let the embed's reported speed replace the chosen one")
     func speedingUpKeepsChosenRate() throws {
         let options = PlaybackOptions()

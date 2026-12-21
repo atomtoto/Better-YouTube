@@ -40,6 +40,7 @@ enum Preferences {
         case skipForwardSeconds = "skip_forward_seconds"
         case autoplayNextVideo = "autoplay_next_video"
         case iPadPlayerControls = "ipad_mac_player_controls"
+        case videoQuality = "video_quality"
 
         // Lists and search.
         case playlistsSortOrder = "playlists_sort_order"

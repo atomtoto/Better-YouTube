@@ -27,6 +27,7 @@ struct PreferencesTests {
         .skipForwardSeconds: "skip_forward_seconds",
         .autoplayNextVideo: "autoplay_next_video",
         .iPadPlayerControls: "ipad_mac_player_controls",
+        .videoQuality: "video_quality",
         .playlistsSortOrder: "playlists_sort_order",
         .playlistVideosSortOrder: "playlist_videos_sort_order",
         .searchYouTubeSuggestions: "search_youtube_suggestions",

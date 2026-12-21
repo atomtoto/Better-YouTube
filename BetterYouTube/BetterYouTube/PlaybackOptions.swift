@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// One entry in one of the player's settings menus: a quality, a caption track, a language to
 /// translate captions into, an audio track.
@@ -223,7 +226,7 @@ enum PlayerControlsPreference: String, CaseIterable, Identifiable {
         case .youTube:
             return String(localized: "YouTube's own controls, menus, keyboard shortcuts and end screen, as on its website. Downloaded videos keep this app's player.")
         case .system:
-            return String(localized: "macOS's own controls, as in Safari, with AirPlay, Picture in Picture and full screen. YouTube chooses the quality, and there's no menu for captions or audio tracks. Downloaded videos play in macOS's player too.")
+            return String(localized: "macOS's own controls, as in Safari, with AirPlay, Picture in Picture and full screen. There's no menu for quality, captions or audio tracks. Downloaded videos play in macOS's player too.")
         }
         #else
         switch self {
@@ -233,6 +236,63 @@ enum PlayerControlsPreference: String, CaseIterable, Identifiable {
             return String(localized: "YouTube's own controls, menus and end screen, as on its website. Full screen still uses the player chosen below, and downloaded videos keep this app's player.")
         }
         #endif
+    }
+}
+
+/// Settings → Playback → Quality, on a Mac or an iPad: what quality a streamed video starts in.
+///
+/// YouTube's Auto follows the connection and the size of the player, and on a screen this size it
+/// rarely goes as far as 4K even when the video has it. Highest asks for the best the video has
+/// as soon as YouTube says what that is; the player's Quality menu still changes it for one video.
+/// An iPhone's screen gets nothing from 4K, so it keeps Auto.
+enum VideoQualityPreference: String, CaseIterable, Identifiable {
+    case automatic
+    case highest
+
+    static let storageKey = Preferences.Key.videoQuality.rawValue
+
+    /// A Mac's or an iPad's: an iPhone has no choice to make.
+    @MainActor
+    static var isAvailable: Bool {
+        #if os(macOS)
+        true
+        #else
+        UIDevice.current.userInterfaceIdiom == .pad
+        #endif
+    }
+
+    @MainActor
+    static var stored: VideoQualityPreference {
+        guard isAvailable else { return .automatic }
+        return UserDefaults.standard.string(forKey: storageKey).flatMap(Self.init(rawValue:)) ?? .automatic
+    }
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .automatic: return String(localized: "Auto")
+        case .highest: return String(localized: "Highest Available")
+        }
+    }
+
+    /// What the choice gives, said under it in Settings.
+    var summary: String {
+        switch self {
+        case .automatic:
+            return String(localized: "YouTube picks the quality from your connection and the size of the player, which rarely reaches 4K.")
+        case .highest:
+            return String(localized: "Every video starts in the best quality it has, 4K included. The player's Quality menu still changes it for one video.")
+        }
+    }
+
+    /// The quality to ask the player for among the ones a video offers, best first; nil to leave
+    /// YouTube's Auto alone.
+    func quality(among qualities: [PlaybackChoice]) -> String? {
+        switch self {
+        case .automatic: return nil
+        case .highest: return qualities.first?.id
+        }
     }
 }
 

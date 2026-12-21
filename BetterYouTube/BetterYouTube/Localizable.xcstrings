@@ -3340,6 +3340,22 @@
         }
       }
     },
+    "Every video starts in the best quality it has, 4K included. The player's Quality menu still changes it for one video." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque vidéo démarre dans sa meilleure qualité, 4K comprise. Le menu Qualité du lecteur permet toujours de la changer pour une vidéo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada vídeo empieza en la mejor calidad que tiene, 4K incluido. El menú Calidad del reproductor sigue pudiendo cambiarla para un vídeo."
+          }
+        }
+      }
+    },
     "Every video you download will be fetched through this server, which will see which videos they are." : {
       "localizations" : {
         "fr" : {
@@ -4180,6 +4196,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mantén pulsado el botón del ratón sobre el vídeo para reproducirlo a doble velocidad hasta que lo sueltes, como en YouTube. No disponible con el reproductor de macOS."
+          }
+        }
+      }
+    },
+    "Highest Available" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La plus élevée"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La más alta disponible"
           }
         }
       }
@@ -5071,18 +5103,18 @@
         }
       }
     },
-    "macOS's own controls, as in Safari, with AirPlay, Picture in Picture and full screen. YouTube chooses the quality, and there's no menu for captions or audio tracks. Downloaded videos play in macOS's player too." : {
+    "macOS's own controls, as in Safari, with AirPlay, Picture in Picture and full screen. There's no menu for quality, captions or audio tracks. Downloaded videos play in macOS's player too." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les commandes de macOS, comme dans Safari, avec AirPlay, Image dans l’image et le plein écran. YouTube choisit la qualité, et il n’y a pas de menu pour les sous-titres ni les pistes audio. Les vidéos téléchargées passent aussi dans le lecteur de macOS."
+            "value" : "Les commandes de macOS, comme dans Safari, avec AirPlay, Image dans l’image et le plein écran. Il n’y a pas de menu pour la qualité, les sous-titres ni les pistes audio. Les vidéos téléchargées passent aussi dans le lecteur de macOS."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los propios controles de macOS, como en Safari, con AirPlay, Picture in Picture y pantalla completa. YouTube elige la calidad y no hay menú de subtítulos ni de pistas de audio. Los vídeos descargados también se reproducen en el reproductor de macOS."
+            "value" : "Los propios controles de macOS, como en Safari, con AirPlay, Picture in Picture y pantalla completa. No hay menú de calidad, subtítulos ni pistas de audio. Los vídeos descargados también se reproducen en el reproductor de macOS."
           }
         }
       }
@@ -11143,6 +11175,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "YouTube"
+          }
+        }
+      }
+    },
+    "YouTube picks the quality from your connection and the size of the player, which rarely reaches 4K." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube choisit la qualité selon ta connexion et la taille du lecteur, ce qui atteint rarement la 4K."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube elige la calidad según tu conexión y el tamaño del reproductor, por lo que rara vez llega a 4K."
           }
         }
       }

@@ -166,6 +166,7 @@ private struct PlaybackSection: View {
     @AppStorage(SkipIntervalPreference.backKey) private var skipBack = SkipIntervalPreference.defaultSeconds
     @AppStorage(SkipIntervalPreference.forwardKey) private var skipForward = SkipIntervalPreference.defaultSeconds
     @AppStorage(PlayerControlsPreference.storageKey) private var playerControls = PlayerControlsPreference.app
+    @AppStorage(VideoQualityPreference.storageKey) private var videoQuality = VideoQualityPreference.automatic
     #if os(iOS)
     @AppStorage(IPadPlayerControlsPreference.storageKey) private var usesMacControls = false
     @AppStorage(FullScreenPlayerPreference.storageKey) private var fullScreenPlayer = FullScreenPlayerPreference.app
@@ -237,6 +238,18 @@ private struct PlaybackSection: View {
             }
         }
         #endif
+
+        if VideoQualityPreference.isAvailable {
+            Section {
+                Picker("Quality", selection: $videoQuality) {
+                    ForEach(VideoQualityPreference.allCases) { quality in
+                        Text(quality.title).tag(quality)
+                    }
+                }
+            } footer: {
+                Text(videoQuality.summary)
+            }
+        }
 
         Section {
             Picker("Skip Back", selection: $skipBack) {

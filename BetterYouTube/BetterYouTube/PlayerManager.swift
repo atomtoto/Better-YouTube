@@ -113,6 +113,11 @@ final class PlayerManager: ObservableObject {
     private var preferredRate: Double = 1
     /// The playback the preferred speed has been handed to.
     private var rateAppliedPlaybackID: String?
+    /// The qualities Settings → Playback → Quality was last applied to in this playback. An ad
+    /// reports its own; the video's, when they come, have it applied again.
+    private var qualityPreferenceAppliedTo: [PlaybackChoice]?
+    /// A quality was picked from the player's menu, which holds over the setting for this video.
+    private var hasChosenQuality = false
     /// Set whenever playback fails to start, so the UI can say what happened instead of
     /// showing a silent black rectangle.
     @Published private(set) var issue: PlaybackIssue?
@@ -467,6 +472,8 @@ final class PlayerManager: ObservableObject {
         progress.reset()
         options.reset(chapters: DescriptionChapters.parse(video.description), rate: preferredRate)
         rateAppliedPlaybackID = nil
+        qualityPreferenceAppliedTo = nil
+        hasChosenQuality = false
         let savedPosition = PlaybackPositionStore.shared.position(for: video.id)
         let requestedStart = startTime.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         progress.currentTime = requestedStart ?? savedPosition?.seconds ?? 0
@@ -1328,6 +1335,9 @@ final class PlayerManager: ObservableObject {
         pendingSeekTime = position
         isRestoringPosition = false
         rateAppliedPlaybackID = nil
+        // The embed loads back in at Auto, whatever it played in before.
+        qualityPreferenceAppliedTo = nil
+        hasChosenQuality = false
         embedStartsPlaying = shouldPlay
         embedStartsMuted = shouldPlay
         setPlaying(shouldPlay)
@@ -1643,6 +1653,11 @@ final class PlayerManager: ObservableObject {
 
     /// The settings menu's Quality. Like YouTube's, it holds for this video only.
     func setQuality(_ quality: String) {
+        hasChosenQuality = true
+        askForQuality(quality)
+    }
+
+    private func askForQuality(_ quality: String) {
         options.select(quality: quality)
         guard !isLocal else { return }
         call("setQuality(quality)", ["quality": quality])
@@ -1730,6 +1745,20 @@ final class PlayerManager: ObservableObject {
                 applyRate(preferredRate)
             }
         }
+        applyQualityPreference(report)
+    }
+
+    /// Settings → Playback → Quality, once YouTube has said what the video offers — and again if
+    /// what it offers changes, as when an ad gives way to the video. Not over an ad's own list,
+    /// and not over a quality picked from the menu.
+    private func applyQualityPreference(_ report: EmbedOptionsReport) {
+        guard report.ad != true, !hasChosenQuality,
+              let qualities = report.qualities, !qualities.isEmpty,
+              qualities != qualityPreferenceAppliedTo else { return }
+        qualityPreferenceAppliedTo = qualities
+        guard let quality = VideoQualityPreference.stored.quality(among: qualities),
+              quality != report.quality else { return }
+        askForQuality(quality)
     }
 
     // MARK: - The size of the docked bar
