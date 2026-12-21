@@ -30,9 +30,11 @@ struct DownloadsView: View {
                 }
                 .groupedListStyle()
                 .minimizesPlayerBarOnScroll()
-                .warmPage()
             }
         }
+        // The page rather than its list: an empty one was left white.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .warmPage()
         .navigationTitle("Downloads")
         .inlineNavigationBar()
         .toolbar {

@@ -212,10 +212,12 @@ struct VideoListView: View {
                 }
                 .listFilter($filter, prompt: "Filter by title or channel")
                 .minimizesPlayerBarOnScroll()
-                .warmPage()
                 .optionalRefreshable(action: onRefresh)
             }
         }
+        // The page rather than its list: one empty, or still loading, was left white.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .warmPage()
         .navigationTitle(title)
         .inlineNavigationBar()
     }
@@ -279,10 +281,12 @@ struct SubscriptionsView: View {
                 }
                 .listFilter($filter, prompt: "Filter channels")
                 .minimizesPlayerBarOnScroll()
-                .warmPage()
                 .optionalRefreshable(action: onRefresh)
             }
         }
+        // The page rather than its list: one empty, or still loading, was left white.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .warmPage()
         .navigationTitle("Subscriptions")
         .inlineNavigationBar()
     }
@@ -350,10 +354,12 @@ struct PlaylistsView: View {
                 }
                 .listFilter($filter, prompt: "Filter playlists")
                 .minimizesPlayerBarOnScroll()
-                .warmPage()
                 .optionalRefreshable(action: onRefresh)
             }
         }
+        // The page rather than its list: one empty, or still loading, was left white.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .warmPage()
         .navigationTitle("Playlists")
         .inlineNavigationBar()
         .toolbar {
@@ -514,7 +520,7 @@ struct PlaylistDetailView: View {
             }
         }
         .warmPage()
-        .navigationTitle(playlist.title)
+        .navigationTitle(playlist.title.isEmpty ? String(localized: "Playlist") : playlist.title)
         .inlineNavigationBar()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
