@@ -95,7 +95,9 @@ struct ArtworkView: View {
                     switch phase {
                     case .success(let image):
                         image.resizable().aspectRatio(contentMode: .fill)
-                    case .empty:
+                    // Only for a picture on its way: with no address there is none, and it would
+                    // spin for good.
+                    case .empty where url != nil:
                         placeholder.overlay(ProgressView().controlSize(.small))
                     default:
                         placeholder.overlay(
