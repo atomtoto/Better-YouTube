@@ -7,8 +7,11 @@ final class PlaylistViewModel: ObservableObject {
     @Published private(set) var playlist: Playlist
     @Published private(set) var videos: [Video] = []
     @Published private(set) var isLoading = false
+    /// Whether the list has come, or its first page. Until then there is no telling an empty
+    /// playlist from one still loading.
+    @Published private(set) var hasLoaded = false
     @Published private(set) var isLoadingMore = false
-    @Published var errorMessage: String?
+    @Published private(set) var errorMessage: String?
     /// Why the next page didn't arrive. Kept apart from `errorMessage`, which replaces the list.
     @Published private(set) var loadMoreError: String?
     /// True while Play, Shuffle or a sort fetch the rest of the list first.
@@ -22,6 +25,8 @@ final class PlaylistViewModel: ObservableObject {
 
     /// The Data API's handle on the next page; nil when the list is complete.
     private var nextPageToken: String?
+    /// The load under way, if any.
+    private var firstLoad: Task<Void, Never>?
     private let service: YouTubeAPIService
 
     var canLoadMore: Bool { nextPageToken != nil }
@@ -32,30 +37,39 @@ final class PlaylistViewModel: ObservableObject {
     }
 
     func load() async {
-        guard !isLoading else { return }
+        // Shared, as Home's are: a page left while it loads, and come back to, waits for the same
+        // load, rather than finding it given up on.
+        if let firstLoad { return await firstLoad.value }
         isLoading = true
+        let task = Task {
+            await loadFromTheStart()
+            isLoading = false
+            firstLoad = nil
+        }
+        firstLoad = task
+        await task.value
+    }
+
+    private func loadFromTheStart() async {
         errorMessage = nil
         loadMoreError = nil
         if playlist.title.isEmpty, let details = try? await service.playlist(id: playlist.id) {
             playlist = details
         }
         do {
-            if YouTubeWebSession.shared.isSignedIn {
-                // The website hands back the whole list, saved and private playlists included.
-                videos = Self.eachOnce(try await YouTubeWebPlaylistService.shared.videos(inPlaylist: playlist.id))
+            // The website hands back the whole list, saved and private playlists included. Public
+            // ones remain readable with the stable API if the website changes.
+            if YouTubeWebSession.shared.isSignedIn,
+               let listed = try? await YouTubeWebPlaylistService.shared.videos(inPlaylist: playlist.id) {
+                videos = Self.eachOnce(listed)
                 nextPageToken = nil
             } else {
                 try await loadFirstPage()
             }
+            hasLoaded = true
         } catch {
-            // Public playlists remain readable with the stable API if the website changes.
-            do {
-                try await loadFirstPage()
-            } catch {
-                errorMessage = error.localizedDescription
-            }
+            errorMessage = error.localizedDescription
         }
-        isLoading = false
     }
 
     /// The next fifty, when the list goes on. It used to stop at the first fifty, with nothing

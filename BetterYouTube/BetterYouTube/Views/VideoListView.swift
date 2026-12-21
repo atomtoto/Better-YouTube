@@ -426,12 +426,27 @@ struct PlaylistDetailView: View {
         if loadingWholeList { await viewModel.loadAll() }
     }
 
+    /// Reads the playlist again. What comes replaces the list with what the page knows — titles
+    /// and thumbnails — so the order has to be put back into practice.
+    private func loadFromTheStart() async {
+        await viewModel.load()
+        await applySort(loadingWholeList: false)
+    }
+
     var body: some View {
         Group {
-            if viewModel.isLoading && viewModel.videos.isEmpty {
+            if viewModel.videos.isEmpty, let message = viewModel.errorMessage {
+                ContentUnavailableView {
+                    Label("Couldn't Load Playlist", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(message)
+                } actions: {
+                    Button("Try Again") {
+                        Task { await loadFromTheStart() }
+                    }
+                }
+            } else if viewModel.videos.isEmpty, !viewModel.hasLoaded {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if let message = viewModel.errorMessage, viewModel.videos.isEmpty {
-                ContentUnavailableView("Couldn't Load Playlist", systemImage: "exclamationmark.triangle", description: Text(message))
             } else {
                 List {
                     Section {
@@ -496,12 +511,7 @@ struct PlaylistDetailView: View {
                 .listStyle(.plain)
                 .minimizesPlayerBarOnScroll()
                 .warmPage()
-                .refreshable {
-                    // A reload replaces the list with what the page knows — titles and
-                    // thumbnails — so the order has to be put back into practice.
-                    await viewModel.load()
-                    await applySort(loadingWholeList: false)
-                }
+                .refreshable { await loadFromTheStart() }
             }
         }
         .navigationTitle(playlist.title)
@@ -514,10 +524,7 @@ struct PlaylistDetailView: View {
             }
             #if os(macOS)
             ToolbarItem(placement: .primaryAction) {
-                RefreshButton {
-                    await viewModel.load()
-                    await applySort(loadingWholeList: false)
-                }
+                RefreshButton { await loadFromTheStart() }
             }
             #endif
         }
@@ -525,7 +532,7 @@ struct PlaylistDetailView: View {
             Task { await applySort(loadingWholeList: true) }
         }
         .task {
-            if viewModel.videos.isEmpty { await viewModel.load() }
+            if !viewModel.hasLoaded { await viewModel.load() }
             await applySort(loadingWholeList: false)
         }
     }

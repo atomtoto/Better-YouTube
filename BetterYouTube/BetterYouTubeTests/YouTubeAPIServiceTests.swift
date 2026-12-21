@@ -763,6 +763,47 @@ struct PlaylistDetailsTests {
         #expect(viewModel.videos[1].title == "Video gone")
     }
 
+    @Test("A playlist that doesn't come says why, asked for once, and can be asked for again")
+    func failsAndTriesAgain() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "playlistItems") { _ in Fixture.error(status: 500, message: "Nope") }
+        let viewModel = PlaylistViewModel(playlist: playlist, service: stub.service)
+        await viewModel.load()
+        #expect(viewModel.errorMessage == "Nope")
+        #expect(!viewModel.hasLoaded)
+        #expect(stub.requests.count == 1)
+
+        stub.respond(to: "playlistItems") { _ in Fixture.playlistItems([], next: nil) }
+        await viewModel.load()
+        #expect(viewModel.errorMessage == nil)
+        #expect(viewModel.hasLoaded)
+        #expect(viewModel.videos.isEmpty)
+    }
+
+    @Test("A playlist left while it loads is there when it is come back to")
+    func outlivesTheVisit() async throws {
+        let stub = StubAPI()
+        let gate = Gate()
+        stub.respond(to: "playlistItems") { _ in
+            gate.wait()
+            return Fixture.playlistItems(["a1"], next: nil)
+        }
+        let viewModel = PlaylistViewModel(playlist: playlist, service: stub.service)
+        let visit = Task { await viewModel.load() }
+        while stub.requests.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
+        visit.cancel()
+        let nextVisit = Task { await viewModel.load() }
+        try await Task.sleep(for: .milliseconds(50))
+        gate.open()
+        await visit.value
+        await nextVisit.value
+
+        #expect(viewModel.videos.map(\.id) == ["a1"])
+        #expect(viewModel.errorMessage == nil)
+        #expect(viewModel.hasLoaded && !viewModel.isLoading)
+        #expect(stub.requests.filter { $0.endpoint == "playlistItems" }.count == 1)
+    }
+
     @Test("A video the playlist holds twice is listed once, on one page or over two")
     func listsEachVideoOnce() async throws {
         let stub = StubAPI()
