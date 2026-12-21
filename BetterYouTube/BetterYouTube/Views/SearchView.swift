@@ -199,6 +199,8 @@ private struct SearchScreen: View {
                                             .foregroundStyle(.primary)
                                         Spacer(minLength: 0)
                                     }
+                                    // As tall as the arrow, so that the whole row answers a tap.
+                                    .frame(minHeight: 44)
                                     .contentShape(Rectangle())
                                 }
 
