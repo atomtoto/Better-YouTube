@@ -86,7 +86,8 @@ struct PlayerControlsOverlay: View {
     @FocusState private var hasKeyboardFocus: Bool
     /// The pointer is over the video.
     @State private var isHovering = false
-    /// The pointer is over the control bar, which keeps the controls up while it is.
+    /// The pointer is over the control bar, which keeps the controls up while it is — as far as
+    /// its last move over the bar says, and only until the bar moves from under it.
     @State private var isHoveringBar = false
     /// The play or pause a click just did, shown for a moment in the middle of the picture.
     @State private var playFeedback: PlayFeedback?
@@ -579,10 +580,28 @@ struct PlayerControlsOverlay: View {
         // Clicks between the buttons stay on the bar rather than pausing the video under it.
         .contentShape(.rect(cornerRadius: 22))
         #if os(macOS)
-        .onHover { hovering in
-            isHoveringBar = hovering
-            if hovering { hideTask?.cancel() } else { scheduleHide() }
+        // Hovering is only heard of when the pointer moves. When the bar is what moves — to the
+        // bottom of the screen as the video goes full screen, after a click on its own button,
+        // or up for the actions — the pointer is left over the picture while the bar still
+        // counts as under it, and the controls stayed up until the mouse was touched again. So
+        // the bar is held up by the pointer's last move over it, and only until it moves itself.
+        .onContinuousHover { phase in
+            switch phase {
+            case .active:
+                guard !isHoveringBar else { return }
+                isHoveringBar = true
+                hideTask?.cancel()
+            case .ended:
+                isHoveringBar = false
+                scheduleHide()
+            }
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { _ in
+            guard isHoveringBar else { return }
+            isHoveringBar = false
+            scheduleHide()
+        }
+        .onDisappear { isHoveringBar = false }
         #endif
         .onChange(of: scrubTime == nil) { _, ended in
             if ended { scheduleHide() } else { hideTask?.cancel() }
