@@ -62,6 +62,13 @@ Every Mac variant keeps the App Sandbox entitlements.
   signature. v1.3 was ad-hoc signed: the first Sparkle release has to be installed by hand once.
 - Releases build with `BY_ICLOUD=NO`. Hand signing has no provisioning profile, so iCloud and push
   have no entitlements to go with them; the app reads what it was signed with and hides iCloud sync.
+  The keychain access group goes too, without which the data-protection keychain refuses every
+  write (`Keychain.swift`): a Mac app published this way can't keep a Google sign-in. v1.4,
+  exported by Xcode with a Developer ID profile, had all three.
+- Nested code is signed piece by piece, never with `--deep`: Sparkle's services as its sandboxing
+  guide says, the Safari extension with its own entitlements, then the app.
+- GitHub Pages doesn't build for a push made with `GITHUB_TOKEN`: `scripts/commit-to-main.sh` asks
+  for the build after publishing either feed.
 
 ## AltStore PAL
 

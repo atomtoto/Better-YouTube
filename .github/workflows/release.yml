@@ -31,6 +31,8 @@ on:
 
 permissions:
   contents: write
+  # commit-to-main.sh asks GitHub Pages for a build.
+  pages: write
 
 # Two releases at once would fight over the same tag and appcast.
 concurrency:
@@ -231,6 +233,7 @@ jobs:
           gh release edit "$TAG" --draft=false --latest
       - name: Offer it to the Macs
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -euo pipefail

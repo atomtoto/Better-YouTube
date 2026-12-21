@@ -28,6 +28,12 @@ git commit -q -m "$message"
 for attempt in 1 2 3 4 5; do
     if git push -q origin HEAD:refs/heads/main; then
         echo "Pushed: $message"
+        # GitHub Pages, which serves both feeds, doesn't build for a push made with a workflow's
+        # GITHUB_TOKEN: the file would stay offline until someone else pushed to main.
+        if [ "${GITHUB_ACTIONS:-}" = true ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent \
+                || echo "::warning::GitHub Pages didn't start a build: $* goes online with the next push to main."
+        fi
         exit 0
     fi
     echo "main moved; replaying the commit on top of it (attempt $attempt)…" >&2

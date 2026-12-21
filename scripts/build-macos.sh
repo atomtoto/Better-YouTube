@@ -69,7 +69,8 @@ team_override=()
 # --- Build ---------------------------------------------------------------------------------
 # Signing is done below, by hand: Xcode's automatic signing wants a Mac provisioning profile,
 # which the team this project builds with doesn't have — and without one, iCloud and push have no
-# entitlements to go with them. The app reads what it was signed with and hides iCloud sync.
+# entitlements to go with them. The app reads what it was signed with and hides iCloud sync. The
+# keychain access group is missing too, so it can't keep a Google sign-in (see Keychain.swift).
 echo "Building ${version} (${build})…"
 if ! xcodebuild -project "$project" -scheme BetterYouTube -configuration Release BY_ICLOUD=NO \
         -destination 'generic/platform=macOS' -derivedDataPath "$work/DerivedData" \
@@ -174,13 +175,44 @@ if "$notarize" && [ "${identity#Developer ID Application:}" = "$identity" ]; the
     notarize=false
 fi
 
-# Nested code first: Sparkle's framework and its services, the Safari extension, then the app.
-# `--deep` walks them in that order; Sparkle's own services are re-signed with our certificate,
-# which its documentation allows outside an Archive/Export workflow.
-sign_flags=(--force --deep --sign "$identity" --options runtime --entitlements "$entitlements")
+# Nested code first, each piece signed as what it is, then the app. Never `--deep`, which gives
+# everything inside the app's entitlements: Sparkle's installer would run sandboxed and fail to
+# install the next update, and the Safari extension would carry the app's exceptions. Sparkle's
+# components are re-signed in the order and with the flags its documentation gives for signing
+# outside an Archive/Export workflow: https://sparkle-project.org/documentation/sandboxing/
+sign_flags=(--force --sign "$identity" --options runtime)
 # A secure timestamp, which notarization wants on every signature.
 "$notarize" && sign_flags+=(--timestamp)
-codesign "${sign_flags[@]}" "$app"
+sign() { codesign "${sign_flags[@]}" "$@"; }
+
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+if [ -d "$sparkle" ]; then
+    sign "$sparkle/Versions/B/XPCServices/Installer.xpc"
+    # The downloader keeps the sandbox and network entitlements Sparkle signed it with.
+    [ ! -e "$sparkle/Versions/B/XPCServices/Downloader.xpc" ] \
+        || sign --preserve-metadata=entitlements "$sparkle/Versions/B/XPCServices/Downloader.xpc"
+    sign "$sparkle/Versions/B/Autoupdate"
+    sign "$sparkle/Versions/B/Updater.app"
+    sign "$sparkle"
+fi
+# Anything else a package embeds: code with no entitlements of its own.
+for framework in "$app"/Contents/Frameworks/*; do
+    [ -e "$framework" ] && [ "$framework" != "$sparkle" ] || continue
+    sign "$framework"
+done
+# The Safari extension, in its own sandbox and nothing more.
+for extension in "$app"/Contents/PlugIns/*.appex; do
+    [ -e "$extension" ] || continue
+    case "$(basename "$extension")" in
+        YouTubeLinksExtension.appex)
+            extension_entitlements="$root/BetterYouTube/YouTubeLinksExtension/macOS.entitlements" ;;
+        *)
+            echo "No entitlements known for $(basename "$extension"): add them to this script." >&2
+            exit 1 ;;
+    esac
+    sign --entitlements "$extension_entitlements" "$extension"
+done
+sign --entitlements "$entitlements" "$app"
 codesign --verify --deep --strict "$app"
 
 requirement="$(codesign -d -r- "$app" 2>&1 | sed -n 's/^designated => //p')"

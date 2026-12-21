@@ -23,6 +23,8 @@ on:
 
 permissions:
   contents: write
+  # commit-to-main.sh asks GitHub Pages for a build.
+  pages: write
 
 concurrency:
   group: altstore
