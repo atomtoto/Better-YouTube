@@ -22,7 +22,9 @@ test('YouTube destinations preserve the complete URL, including timestamps', () 
         `https://youtube.com/live/${video}`,
         'https://youtube.com/playlist?list=PL123',
         'https://youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ',
-        'https://youtube.com/@YouTube/videos'
+        'https://youtube.com/@YouTube/videos',
+        'https://youtube.com/@%ED%95%9C%EA%B5%AD%EC%96%B4/videos',
+        'https://youtube.com/@%E6%97%A5%E6%9C%AC'
     ]) {
         const wrapped = new URL(appURL(url));
         assert.equal(wrapped.protocol, 'betteryoutube:');
@@ -41,7 +43,8 @@ test('unrelated domains, unsupported pages, embeds and invalid IDs stay in Safar
         'https://accounts.google.com/', 'https://youtube.com/',
         'https://youtube.com/feed/subscriptions', 'https://youtube.com/watch?v=invalid',
         'https://youtube.com/playlist?list=', 'https://youtube.com/channel/invalid',
-        `https://youtube.com/embed/${video}`, 'https://youtube.com/@a'
+        `https://youtube.com/embed/${video}`, 'https://youtube.com/@a',
+        'https://youtube.com/@%E6%97%A5%ZZ', 'https://youtube.com/@%E6%97%A5%20%E6%9C%AC'
     ]) assert.equal(appURL(url), null, String(url));
 });
 

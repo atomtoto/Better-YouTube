@@ -78,8 +78,20 @@ enum YouTubeLink: Equatable, Hashable {
             guard let id = components.queryValue("v"), Self.isVideoID(id) else { return nil }
             self = .video(id: id, start: Self.startTime(in: components))
         case "shorts", "live", "embed", "v", "e":
-            guard segments.count > 1, Self.isVideoID(segments[1]) else { return nil }
-            self = .video(id: segments[1], start: Self.startTime(in: components))
+            guard segments.count > 1 else { return nil }
+            switch segments[1] {
+            // Embeds of a whole playlist, and of whatever a channel is streaming. Each has a word
+            // where the video goes, and both words could pass for a video's ID.
+            case "videoseries":
+                guard let id = components.queryValue("list"), Self.isPlaylistID(id) else { return nil }
+                self = .playlist(id: id)
+            case "live_stream":
+                guard let id = components.queryValue("channel"), Self.isChannelID(id) else { return nil }
+                self = .channel(id: id)
+            default:
+                guard Self.isVideoID(segments[1]) else { return nil }
+                self = .video(id: segments[1], start: Self.startTime(in: components))
+            }
         case "playlist":
             guard let id = components.queryValue("list"), Self.isPlaylistID(id) else { return nil }
             self = .playlist(id: id)
@@ -127,11 +139,13 @@ enum YouTubeLink: Equatable, Hashable {
         candidate.count == 24 && candidate.hasPrefix("UC") && candidate.allSatisfy(isIDCharacter)
     }
 
+    /// Letters and digits of any alphabet, and a few signs: three at least, but for the scripts
+    /// that say a name in fewer, like "@日本".
     private static func isHandle(_ candidate: String) -> Bool {
         let name = candidate.dropFirst()
-        return (3...30).contains(name.count) && name.allSatisfy { character in
-            character.isASCII && (character.isLetter || character.isNumber || "._-".contains(character))
-        }
+        let shortest = name.allSatisfy(\.isASCII) ? 3 : 1
+        return (shortest...30).contains(name.count)
+            && name.allSatisfy { $0.isLetter || $0.isNumber || "._-·".contains($0) }
     }
 
     private static func isIDCharacter(_ character: Character) -> Bool {

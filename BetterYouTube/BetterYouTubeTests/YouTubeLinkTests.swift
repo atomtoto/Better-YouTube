@@ -50,6 +50,28 @@ struct YouTubeLinkTests {
         #expect(YouTubeLink(string: "@mkbhd") == .handle("@mkbhd"))
     }
 
+    @Test("handles are written in every alphabet, as they are or encoded")
+    func handlesOfEveryAlphabet() {
+        #expect(YouTubeLink(string: "@amélie") == .handle("@amélie"))
+        #expect(YouTubeLink(string: "@日本") == .handle("@日本"))
+        #expect(YouTubeLink(string: "https://www.youtube.com/@한국어/videos") == .handle("@한국어"))
+        #expect(YouTubeLink(string: "https://www.youtube.com/@%ED%95%9C%EA%B5%AD%EC%96%B4") == .handle("@한국어"))
+        #expect(YouTubeLink(string: "@l·l") == .handle("@l·l"))
+        #expect(YouTubeLink(string: "@日本!") == nil)
+        #expect(YouTubeLink.handle("@한국어").webURL?.absoluteString
+            == "https://www.youtube.com/@%ED%95%9C%EA%B5%AD%EC%96%B4")
+    }
+
+    @Test("an embedded playlist or live channel isn't taken for a video")
+    func embedsOfMoreThanAVideo() {
+        #expect(YouTubeLink(string: "https://www.youtube.com/embed/videoseries?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf")
+            == .playlist(id: "PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf"))
+        #expect(YouTubeLink(string: "https://www.youtube.com/embed/live_stream?channel=UCBR8-60-B28hp2BmDPdntcQ")
+            == .channel(id: "UCBR8-60-B28hp2BmDPdntcQ"))
+        #expect(YouTubeLink(string: "https://www.youtube.com/embed/videoseries") == nil)
+        #expect(YouTubeLink(string: "https://www.youtube.com/embed/live_stream") == nil)
+    }
+
     @Test("the app's own scheme opens links from Shortcuts and other apps")
     func appScheme() {
         #expect(YouTubeLink(string: "betteryoutube://watch?v=\(id)&t=30") == .video(id: id, start: 30))
