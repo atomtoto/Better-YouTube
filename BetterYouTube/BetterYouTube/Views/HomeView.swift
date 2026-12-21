@@ -251,7 +251,7 @@ struct HomeView: View {
                     currentEmptyState
                         .padding(.top, 40)
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 440), spacing: 18)], spacing: 24) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 440), spacing: 18, alignment: .top)], spacing: 24) {
                         ForEach(viewModel.videos) { video in
                             FeedVideoCard(
                                 video: video,

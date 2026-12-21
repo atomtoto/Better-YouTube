@@ -132,7 +132,7 @@ struct ChannelView: View {
                     .frame(maxWidth: .infinity)
             }
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 440), spacing: 18)], spacing: 24) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 440), spacing: 18, alignment: .top)], spacing: 24) {
                 ForEach(viewModel.videos) { video in
                     FeedVideoCard(video: video, avatarURL: channel?.thumbnailURL, linksToChannel: false, onPlay: {
                         player.play(video, upNext: viewModel.videos.after(video))
@@ -196,7 +196,7 @@ struct ChannelView: View {
                     }
             }
         } else {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 440), spacing: 18)], spacing: 24) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 440), spacing: 18, alignment: .top)], spacing: 24) {
                 ForEach(viewModel.playlists) { playlist in
                     NavigationLink {
                         PlaylistDetailView(playlist: playlist)

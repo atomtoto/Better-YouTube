@@ -237,7 +237,7 @@ struct SubscriptionsView: View {
 
     /// As many columns as the width holds: three on a phone, more on an iPad or a Mac window,
     /// rather than three that leave a wide screen mostly gaps.
-    private let columns = [GridItem(.adaptive(minimum: 100, maximum: 140), spacing: 16)]
+    private let columns = [GridItem(.adaptive(minimum: 100, maximum: 140), spacing: 16, alignment: .top)]
 
     var body: some View {
         Group {

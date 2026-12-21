@@ -278,7 +278,7 @@ private struct SearchScreen: View {
                 if !viewModel.videos.isEmpty {
                     Text("Videos")
                         .font(.headline)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 440), spacing: 18)], spacing: 24) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 440), spacing: 18, alignment: .top)], spacing: 24) {
                         ForEach(viewModel.videos) { video in
                             FeedVideoCard(video: video, avatarURL: viewModel.avatars[video.channelId], onPlay: {
                                 player.play(video, upNext: viewModel.videos.after(video))
