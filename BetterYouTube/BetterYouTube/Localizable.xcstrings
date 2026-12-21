@@ -2248,6 +2248,22 @@
         }
       }
     },
+    "Comments are turned off." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les commentaires sont désactivés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los comentarios están desactivados."
+          }
+        }
+      }
+    },
     "Comments aren't part of the demo. Sign in with Google or add an API key to read them." : {
       "localizations" : {
         "fr" : {
@@ -7905,6 +7921,23 @@
         }
       }
     },
+    "Searches Left" : {
+      "comment" : "How many of the day's YouTube searches remain, in Settings: 97 of 100",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherches restantes"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Búsquedas restantes"
+          }
+        }
+      }
+    },
     "Select your Google Cloud project on each linked page, enable the API, then choose Create credentials → API key. Google OAuth can load public content without a separate key; account features still need OAuth. The key is stored only on this device." : {
       "localizations" : {
         "fr" : {
@@ -9221,18 +9254,24 @@
         }
       }
     },
-    "The Data API gives a Cloud project %@ units a day and no way to ask what is left, so this is the app's own tally of what it has spent: a search costs 100 units, every other read 1, and each change to a custom playlist costs 50. Anything else using the same Cloud project spends from the same allowance without appearing here. Google refills it at midnight Pacific time." : {
+    "The Data API gives a Cloud project %@ searches a day and %@ units for everything else, with no way to ask what is left, so this is the app's own tally of what it has spent: a read costs 1 unit, and each change to a custom playlist 50. Anything else using the same Cloud project spends from the same allowances without appearing here. Google refills them at midnight Pacific time." : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The Data API gives a Cloud project %1$@ searches a day and %2$@ units for everything else, with no way to ask what is left, so this is the app's own tally of what it has spent: a read costs 1 unit, and each change to a custom playlist 50. Anything else using the same Cloud project spends from the same allowances without appearing here. Google refills them at midnight Pacific time."
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’API Data accorde %@ unités par jour à un projet Cloud, sans moyen de savoir ce qu’il en reste : voici donc le décompte de l’app elle-même. Une recherche coûte 100 unités, toute autre lecture 1, et chaque modification d’une playlist personnalisée 50. Tout ce qui utilise le même projet Cloud puise dans la même réserve sans apparaître ici. Google la recharge à minuit, heure du Pacifique."
+            "value" : "L’API Data accorde %1$@ recherches par jour à un projet Cloud et %2$@ unités pour tout le reste, sans moyen de savoir ce qu’il en reste : voici donc le décompte de l’app elle-même. Une lecture coûte 1 unité, et chaque modification d’une playlist personnalisée 50. Tout ce qui utilise le même projet Cloud puise dans les mêmes réserves sans apparaître ici. Google les recharge à minuit, heure du Pacifique."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La API de datos da a un proyecto de Cloud %@ unidades al día y no hay forma de preguntar cuánto queda, así que este es el propio conteo de la app de lo que ha gastado: una búsqueda cuesta 100 unidades, cualquier otra lectura 1, y cada cambio en una playlist personalizada cuesta 50. Cualquier otra cosa que use el mismo proyecto de Cloud gasta de la misma asignación sin aparecer aquí. Google la rellena a medianoche, hora del Pacífico."
+            "value" : "La API de datos da a un proyecto de Cloud %1$@ búsquedas al día y %2$@ unidades para todo lo demás, y no hay forma de preguntar cuánto queda, así que este es el propio conteo de la app de lo que ha gastado: una lectura cuesta 1 unidad y cada cambio en una playlist personalizada, 50. Cualquier otra cosa que use el mismo proyecto de Cloud gasta de las mismas asignaciones sin aparecer aquí. Google las rellena a medianoche, hora del Pacífico."
           }
         }
       }
@@ -10049,6 +10088,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoy"
+          }
+        }
+      }
+    },
+    "Today's YouTube API quota is used up. It comes back at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le quota de l’API YouTube du jour est épuisé. Il revient à %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha agotado la cuota de la API de YouTube de hoy. Vuelve a las %@."
+          }
+        }
+      }
+    },
+    "Today's YouTube searches are used up. They come back at %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les recherches YouTube du jour sont épuisées. Elles reviennent à %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se han agotado las búsquedas de YouTube de hoy. Vuelven a las %@."
           }
         }
       }
@@ -11175,6 +11246,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "YouTube"
+          }
+        }
+      }
+    },
+    "YouTube is getting too many requests from this app. Try again in a minute." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube reçoit trop de requêtes de cette app. Réessaie dans une minute."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "YouTube está recibiendo demasiadas solicitudes de esta app. Inténtalo de nuevo en un minuto."
           }
         }
       }

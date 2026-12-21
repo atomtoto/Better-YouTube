@@ -1,20 +1,26 @@
 import SwiftUI
 
-/// The day's allowance, which is the resource this app actually runs on.
+/// The day's allowances, which are the resource this app actually runs on: so many searches, and
+/// so many units for everything else.
 struct QuotaSection: View {
     @EnvironmentObject private var quota: QuotaTracker
 
     var body: some View {
         Section {
+            // First, as it is what runs out first.
+            LabeledContent("Searches Left") {
+                Text("\(quota.remainingSearches.formatted()) of \(QuotaTracker.dailySearchLimit.formatted())")
+                    .monospacedDigit()
+            }
+
             QuotaGauge(quota: quota)
 
-            // Where it went, biggest first — a single search is worth a hundred of anything else,
-            // and that is only obvious once it is written down.
+            // Where the units went, biggest first.
             ForEach(quota.breakdown.prefix(4)) { spend in
                 LabeledContent(spend.title, value: spend.units.formatted())
             }
 
-            if quota.used > 0 {
+            if !quota.isUntouched {
                 Button("Reset Counter", role: .destructive) {
                     quota.reset()
                 }
@@ -23,11 +29,12 @@ struct QuotaSection: View {
             Text("API Quota")
         } footer: {
             Text("""
-            The Data API gives a Cloud project \(QuotaTracker.dailyLimit.formatted()) units a day \
-            and no way to ask what is left, so this is the app's own tally of what it has spent: \
-            a search costs 100 units, every other read 1, and each change to a custom playlist \
-            costs 50. Anything else using the same Cloud project spends from the same allowance \
-            without appearing here. Google refills it at midnight Pacific time.
+            The Data API gives a Cloud project \(QuotaTracker.dailySearchLimit.formatted()) searches \
+            a day and \(QuotaTracker.dailyLimit.formatted()) units for everything else, with no way \
+            to ask what is left, so this is the app's own tally of what it has spent: a read costs \
+            1 unit, and each change to a custom playlist 50. Anything else using the same Cloud \
+            project spends from the same allowances without appearing here. Google refills them at \
+            midnight Pacific time.
             """)
         }
         // Catches the day turning over while the app sat in the background.
@@ -35,7 +42,7 @@ struct QuotaSection: View {
     }
 }
 
-/// The day's allowance at a glance: what is left in figures, and how much has gone as a bar.
+/// The day's units at a glance: what is left in figures, and how much has gone as a bar.
 /// The bar warms from green through amber to red as the day's spending climbs, so the state
 /// reads before the numbers do.
 private struct QuotaGauge: View {
@@ -59,7 +66,7 @@ private struct QuotaGauge: View {
             HStack(spacing: 8) {
                 Text("\(quota.used.formatted()) spent today")
                 Spacer(minLength: 0)
-                Text("Resets at \(quota.resetDate.formatted(date: .omitted, time: .shortened))")
+                Text("Resets at \(QuotaTracker.resetDate.formatted(date: .omitted, time: .shortened))")
             }
             .font(.caption)
             .foregroundStyle(.secondary)

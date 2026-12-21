@@ -60,7 +60,7 @@ enum CommentOrder: String, CaseIterable, Identifiable {
 }
 
 /// Narrows a search the way YouTube's own filter sheet does. Every filter here is a parameter
-/// of the same 100-unit `search.list`, so filtering costs nothing extra.
+/// of the same `search.list`, so filtering costs nothing extra.
 struct SearchFilters: Equatable {
     enum Order: String, CaseIterable, Identifiable {
         case relevance, date, viewCount, rating
@@ -129,10 +129,10 @@ final class APIKeyStore: ObservableObject {
 
 /// Client for the public YouTube Data API v3 (https://developers.google.com/youtube/v3).
 ///
-/// Quota notes: `search.list` costs 100 units against the default 10,000/day, while
-/// `videos.list`, `channels.list` and `playlistItems.list` cost 1. Channel uploads therefore go
-/// through the channel's uploads playlist rather than a search query. What each call costs is
-/// counted in `QuotaTracker`, which is what Settings shows as the day's remaining quota.
+/// Quota notes: `search.list` can be called 100 times a day by default, while `videos.list`,
+/// `channels.list` and `playlistItems.list` cost 1 unit each out of 10,000. Channel uploads
+/// therefore go through the channel's uploads playlist rather than a search query. What each call
+/// costs is counted in `QuotaTracker`, which is what Settings shows as the day's remaining quota.
 actor YouTubeAPIService {
     static let shared = YouTubeAPIService()
 
@@ -328,7 +328,7 @@ actor YouTubeAPIService {
         // without a caller having to remember to.
         let endpoint = urlRequest.url?.lastPathComponent ?? ""
         let method = urlRequest.httpMethod ?? "GET"
-        await recordSpend(QuotaTracker.cost(endpoint: endpoint, method: method), endpoint)
+        await recordSpend(QuotaTracker.cost(method: method), endpoint)
 
         guard (200..<300).contains(http.statusCode) else {
             let failure = try? decoder.decode(YTErrorResponse.self, from: data)
@@ -374,11 +374,40 @@ actor YouTubeAPIService {
             // Distinct from any other failure: the thing asked for is gone, which callers holding
             // a remembered id need to tell apart from "the request failed".
             if http.statusCode == 404 { throw APIError.notFound }
+            if let refusal = Self.refusal(
+                status: http.statusCode, reasons: reasons, message: message, endpoint: endpoint
+            ) {
+                throw APIError.server(refusal)
+            }
             if let message { throw APIError.server(message) }
             throw APIError.http(http.statusCode)
         }
 
         return data
+    }
+
+    /// The refusals to expect in a day's use, in words that say what happened and what to do —
+    /// where Google's own are addressed to the developer, in English. `nil` for any other.
+    private static func refusal(
+        status: Int, reasons: Set<String>, message: String?, endpoint: String
+    ) -> String? {
+        if reasons.contains("commentsDisabled") {
+            return String(localized: "Comments are turned off.")
+        }
+        // A day's allowance used up comes back as either of two refusals, and only the message
+        // tells the second from asking too fast: "Quota exceeded for … per day".
+        let tooMany = status == 429 || reasons.contains("rateLimitExceeded")
+        if reasons.contains("quotaExceeded")
+            || (tooMany && message?.localizedCaseInsensitiveContains("per day") == true) {
+            let reset = QuotaTracker.resetDate.formatted(date: .omitted, time: .shortened)
+            return endpoint == "search"
+                ? String(localized: "Today's YouTube searches are used up. They come back at \(reset).")
+                : String(localized: "Today's YouTube API quota is used up. It comes back at \(reset).")
+        }
+        if tooMany {
+            return String(localized: "YouTube is getting too many requests from this app. Try again in a minute.")
+        }
+        return nil
     }
 
     /// Fills in duration, stats and category for videos that came from a cheap endpoint.
@@ -445,8 +474,8 @@ actor YouTubeAPIService {
         try await search(query: query, maxResults: maxResults, pageToken: nil).items
     }
 
-    /// One page of search results — 100 units, whichever page it is, which is why further pages
-    /// are only ever fetched when asked for.
+    /// One page of search results — one of the day's hundred searches, whichever page it is, which
+    /// is why further pages are only ever fetched when asked for.
     func search(
         query: String,
         filters: SearchFilters = SearchFilters(),
@@ -667,7 +696,7 @@ actor YouTubeAPIService {
         return Page(items: videos, nextPageToken: response.nextPageToken)
     }
 
-    /// Resolves (and caches) a channel's "uploads" playlist — 1 quota unit instead of a 100-unit search.
+    /// Resolves (and caches) a channel's "uploads" playlist — 1 quota unit instead of a search.
     func uploadsPlaylistId(for channelId: String) async throws -> String? {
         if let cached = uploadsPlaylistCache[channelId] { return cached }
         let response: YTListResponse<YTResourceItem> = try await request(
@@ -912,9 +941,9 @@ actor YouTubeAPIService {
     /// Recent uploads across an arbitrary set of channels, newest first.
     ///
     /// Costs a `channels.list` per 50 channels plus one `playlistItems.list` each (1 unit
-    /// apiece) — the same feed via `search.list` would cost 100 units per channel. `enriched`
-    /// adds a `videos.list` per 50 results for durations and counts; a caller that only needs
-    /// titles and dates, like the new-upload check, can skip it.
+    /// apiece) — the same feed via `search.list` would take one of the day's hundred searches per
+    /// channel. `enriched` adds a `videos.list` per 50 results for durations and counts; a caller
+    /// that only needs titles and dates, like the new-upload check, can skip it.
     func videos(
         fromChannels channelIds: [String],
         perChannel: Int = 4,

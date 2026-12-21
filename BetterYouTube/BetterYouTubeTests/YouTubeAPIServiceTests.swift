@@ -111,7 +111,7 @@ struct YouTubeAPIServiceTests {
 
         _ = try await stub.service.search(query: "x", pageToken: nil)
 
-        #expect(stub.charges == [Charge(units: 100, endpoint: "search"), Charge(units: 1, endpoint: "videos")])
+        #expect(stub.charges == [Charge(units: 1, endpoint: "search"), Charge(units: 1, endpoint: "videos")])
     }
 
     @Test("a refused call is charged too, as Google bills it")
@@ -205,6 +205,54 @@ struct YouTubeAPIServiceTests {
             Issue.record("expected a server error")
         } catch APIError.server(let message) {
             #expect(message.contains("quota"))
+        }
+    }
+
+    @Test("a day's allowance used up says so, and when it comes back, under any of Google's refusals")
+    func quotaUsedUp() async throws {
+        let refusals: [(status: Int, reason: String, message: String)] = [
+            (403, "quotaExceeded", "The request cannot be completed because you have exceeded your <a href=\"/youtube/v3/getting-started#quota\">quota</a>."),
+            (429, "rateLimitExceeded", "Quota exceeded for quota metric 'Search Queries' and limit 'Search Queries per day' of service 'youtube.googleapis.com'.")
+        ]
+        let reset = QuotaTracker.resetDate.formatted(date: .omitted, time: .shortened)
+        for refusal in refusals {
+            let stub = StubAPI()
+            stub.respond(to: "search") { _ in Fixture.error(status: refusal.status, message: refusal.message, reason: refusal.reason) }
+            stub.respond(to: "channels") { _ in Fixture.error(status: refusal.status, message: refusal.message, reason: refusal.reason) }
+
+            let search = await message { _ = try await stub.service.search(query: "x", pageToken: nil) }
+            #expect(search?.contains("searches") == true, "\(refusal)")
+            #expect(search?.contains(reset) == true, "\(refusal)")
+            let other = await message { _ = try await stub.service.channel(id: "UC1") }
+            #expect(other?.contains("quota") == true, "\(refusal)")
+            #expect(other?.contains("searches") == false, "\(refusal)")
+        }
+    }
+
+    @Test("asking too fast is not taken for a day's allowance used up")
+    func tooManyRequests() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "search") { _ in Fixture.error(status: 429, message: "Quota exceeded for quota metric 'Search Queries' and limit 'Search Queries per minute'.", reason: "rateLimitExceeded") }
+        let refusal = await message { _ = try await stub.service.search(query: "x", pageToken: nil) }
+        #expect(refusal?.contains("minute") == true)
+        #expect(refusal?.contains("used up") == false)
+    }
+
+    @Test("comments turned off are said to be, without Google's markup")
+    func commentsTurnedOff() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "commentThreads") { _ in Fixture.error(status: 403, message: "The video identified by the <code>videoId</code> parameter has disabled comments.", reason: "commentsDisabled") }
+        let refusal = await message { _ = try await stub.service.comments(videoId: "x") }
+        #expect(refusal == "Comments are turned off.")
+    }
+
+    /// What a call that fails has to say.
+    private func message(_ call: () async throws -> Void) async -> String? {
+        do {
+            try await call()
+            return nil
+        } catch {
+            return error.localizedDescription
         }
     }
 

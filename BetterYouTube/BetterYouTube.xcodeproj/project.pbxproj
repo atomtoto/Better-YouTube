@@ -58,6 +58,7 @@
 		7A740261748970FEF044EFF9 /* RootTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A988341166DB56C3D423057 /* RootTabView.swift */; };
 		7AAD4AA89BAED0BD4237EBEF /* PlayerContainerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2594FCB99B0F3BE3777EAF6 /* PlayerContainerView.swift */; };
 		7B0C934FE18A2D6053BF71AC /* AppReset.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9A257E3016BC4F82A3E85D1 /* AppReset.swift */; };
+		94E69B809104488558A61A3C /* SearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BDC7B5A862D74B011ADE4DF /* SearchTests.swift */; };
 		AB0000000000000000000002 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0000000000000000000001 /* Preferences.swift */; };
 		7BC9E73A19564169979027B5 /* WatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A80F1573E5429EA9B2F0ED /* WatchBridge.swift */; };
 		7E2B9D4F1C8A4063B5E2D8F0 /* LaunchSectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C3E7D9B2F4081C6D3E7A1 /* LaunchSectionTests.swift */; };
@@ -256,6 +257,7 @@
 		6F82E79045F550B7755B4537 /* BetterYouTube.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = BetterYouTube.icon; sourceTree = "<group>"; };
 		6F82E79045F550B7755B4538 /* BetterYouTubeSecond.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = BetterYouTubeSecond.icon; sourceTree = "<group>"; };
 		7112905C6E4B46D08F5DE110 /* WatchDownloads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDownloads.swift; sourceTree = "<group>"; };
+		7BDC7B5A862D74B011ADE4DF /* SearchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchTests.swift; sourceTree = "<group>"; };
 		7E17AB7B0068405A9014C31E /* ICloudSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ICloudSyncService.swift; sourceTree = "<group>"; };
 		7E60F9B55772417991612119 /* WatchPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPlayer.swift; sourceTree = "<group>"; };
 		7F8E4D66B2D6AE73ACD3D031 /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
@@ -550,6 +552,7 @@
 			children = (
 				99FE3AD4DF636A0C41D429AA /* DemoModeTests.swift */,
 				1C416EC977C1672C457D27E8 /* YouTubeAPIServiceTests.swift */,
+				7BDC7B5A862D74B011ADE4DF /* SearchTests.swift */,
 				69FD29141B3F67DB841FD010 /* ImageSizingTests.swift */,
 				5A1C3E7D9B2F4081C6D3E7A1 /* LaunchSectionTests.swift */,
 				AA0000000000000000000A09 /* FeedbackTests.swift */,
@@ -872,6 +875,7 @@
 			files = (
 				0412DC0A3E4320DF94D69CAC /* DemoModeTests.swift in Sources */,
 				980C5CAF1B97C724C3356A83 /* YouTubeAPIServiceTests.swift in Sources */,
+				94E69B809104488558A61A3C /* SearchTests.swift in Sources */,
 				2DE8358568326BE4E700B63D /* ImageSizingTests.swift in Sources */,
 				7E2B9D4F1C8A4063B5E2D8F0 /* LaunchSectionTests.swift in Sources */,
 				AA0000000000000000000A0A /* FeedbackTests.swift in Sources */,

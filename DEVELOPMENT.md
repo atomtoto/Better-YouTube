@@ -246,15 +246,16 @@ another video. Background scheduling on a real iPhone is still unvalidated.
 
 ## Quota
 
+Google allows 100 searches a day, further pages included, and 10,000 units for everything else:
+
 | Call | Units |
 | --- | --- |
-| `search.list` | 100 |
 | `videos.list`, `channels.list`, `playlistItems.list`, `subscriptions.list`, `commentThreads.list`, `videos.getRating` | 1 |
 | `playlists.insert`, `playlistItems.insert`, `playlistItems.delete`, `videos.rate` | 50 |
 
-Channel uploads come from the uploads playlist (1 unit), never a search (100); search results are
-filled in with one batched `videos.list`. No endpoint reports what is left, so `QuotaTracker`
-prices each call itself: it only sees this device, and resets at midnight Pacific.
+Channel uploads come from the uploads playlist (1 unit), never a search; search results are filled
+in with one batched `videos.list` and one `channels.list`. No endpoint reports what is left, so
+`QuotaTracker` counts each call itself: it only sees this device, and resets at midnight Pacific.
 
 ## Apple Watch
 

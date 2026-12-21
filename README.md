@@ -101,7 +101,8 @@ the same file the Files app shows, ready to share or to play in any music player
 - **The public API has no Watch Later, history, home feed or related videos.** The optional
   youtube.com session fills that gap by reading YouTube's website — outside YouTube's terms and
   liable to break. Nothing runs until you sign in there.
-- **Quota**: 10,000 units a day; a search costs 100, most reads 1. *Settings* shows what is left.
+- **Quota**: 100 searches a day, and 10,000 units for the rest, most reads costing 1. *Settings* shows
+  what is left.
 - **Passkeys** don't work for the youtube.com sign-in (no WebAuthn in `WKWebView`): use a password.
 - Downloading videos is outside YouTube's terms too; playback itself stays on the official embed.
 

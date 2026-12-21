@@ -2,8 +2,8 @@ import Foundation
 
 /// What a YouTube link points at, read the way the YouTube app reads a shared one.
 ///
-/// Pasting a link into Search used to spend a 100-unit `search.list` looking for a video the
-/// link already named. Opening it directly costs one unit — or nothing, for the player — and
+/// Pasting a link into Search used to spend one of the day's hundred searches looking for a video
+/// the link already named. Opening it directly costs one unit — or nothing, for the player — and
 /// lands on exactly the thing that was shared, at the moment it was shared from.
 ///
 /// Every shape YouTube hands out is accepted: `watch?v=`, `youtu.be/`, Shorts, live, embeds,
