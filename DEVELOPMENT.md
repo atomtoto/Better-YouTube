@@ -57,14 +57,16 @@ Every Mac variant keeps the App Sandbox entitlements.
   notarizes, and an App Store Connect key (`BY_ASC_*`) or a `betteryoutube-notary` notarytool
   profile; `--no-notarize` skips it. `scripts/appcast.py` writes the feed entry.
 - Sparkle checks the new version against the **installed** app's designated requirement, so every
-  release must carry the same certificate. The script uses the project team's Developer ID, Apple
-  Distribution or Apple Development identity (`BY_MAC_SIGN_IDENTITY` overrides) and refuses an ad-hoc
-  signature. v1.3 was ad-hoc signed: the first Sparkle release has to be installed by hand once.
-- Releases build with `BY_ICLOUD=NO`. Hand signing has no provisioning profile, so iCloud and push
-  have no entitlements to go with them; the app reads what it was signed with and hides iCloud sync.
-  The keychain access group goes too, without which the data-protection keychain refuses every
-  write (`Keychain.swift`): a Mac app published this way can't keep a Google sign-in. v1.4,
-  exported by Xcode with a Developer ID profile, had all three.
+  release must carry the same certificate. The script uses the project team's Developer ID identity
+  (`BY_MAC_SIGN_IDENTITY` overrides), which has to be in the profile, and refuses an ad-hoc signature. v1.3 was ad-hoc signed: the first Sparkle release has to be installed by hand once.
+- The app embeds a Developer ID profile, which iCloud, push and the data-protection keychain (the
+  Google sign-in, `Keychain.swift`) all need. `scripts/mac-profile.py` picks it, fills in the
+  project's entitlements, and stops the release before the build when a right is missing: macOS
+  refuses to launch an app signed for more than its profile allows. The profile comes from
+  `BY_MAC_PROFILE`, `BY_MAC_PROFILE_PATH`, or the ones Xcode keeps on the Mac.
+- Xcode makes that profile (*Mac Team Direct Provisioning Profile*) when it exports a Mac archive
+  with *Direct Distribution*. Export once more after a change of certificate or of iCloud
+  container, then update the secret: the profile lists both.
 - Nested code is signed piece by piece, never with `--deep`: Sparkle's services as its sandboxing
   guide says, the Safari extension with its own entitlements, then the app.
 - GitHub Pages doesn't build for a push made with `GITHUB_TOKEN`: `scripts/commit-to-main.sh` asks
@@ -159,10 +161,12 @@ included. The tags are the only place a version is written: nothing in the proje
      base64'd .p12 (`base64 -i DeveloperIDApplication.p12 | pbcopy`), and `BY_MAC_CERT_PASSWORD`.
      The same certificate at every release: Sparkle checks a new version against the installed
      app's designated requirement.
-  3. `BY_SPARKLE_PRIVATE_KEY` — Sparkle's EdDSA private key (`generate_keys -x sparkle.key`). Lose
+  3. `BY_MAC_PROFILE` — the Developer ID profile, base64'd (Mac updates, above, says how to get it):
+     `base64 -i <profile>.provisionprofile | gh secret set BY_MAC_PROFILE`.
+  4. `BY_SPARKLE_PRIVATE_KEY` — Sparkle's EdDSA private key (`generate_keys -x sparkle.key`). Lose
      it and installed copies stop receiving updates; `generate_keys -p` prints the public half
      `Info-macOS.plist` carries as `SUPublicEDKey`.
-  4. The variable `BY_DEVELOPMENT_TEAM`: the team ID a runner has no `Config/Local.xcconfig` for.
+  5. The variable `BY_DEVELOPMENT_TEAM`: the team ID a runner has no `Config/Local.xcconfig` for.
 - The Release run checks the secrets and the Xcode Cloud workflow before it tags anything.
 
 ## iCloud sync

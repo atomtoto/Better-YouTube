@@ -67,6 +67,7 @@ jobs:
         env:
           BY_MAC_CERT_P12: ${{ secrets.BY_MAC_CERT_P12 }}
           BY_MAC_CERT_PASSWORD: ${{ secrets.BY_MAC_CERT_PASSWORD }}
+          BY_MAC_PROFILE: ${{ secrets.BY_MAC_PROFILE }}
           BY_SPARKLE_PRIVATE_KEY: ${{ secrets.BY_SPARKLE_PRIVATE_KEY }}
           BY_DEVELOPMENT_TEAM: ${{ vars.BY_DEVELOPMENT_TEAM }}
         run: |
@@ -74,7 +75,7 @@ jobs:
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Releases are made from main."; exit 1; }
           missing=()
           for name in BY_ASC_KEY_ID BY_ASC_ISSUER BY_ASC_KEY_P8 BY_MAC_CERT_P12 BY_MAC_CERT_PASSWORD \
-                  BY_SPARKLE_PRIVATE_KEY BY_DEVELOPMENT_TEAM; do
+                  BY_MAC_PROFILE BY_SPARKLE_PRIVATE_KEY BY_DEVELOPMENT_TEAM; do
               [ -n "${!name:-}" ] || missing+=("$name")
           done
           if [ ${#missing[@]} -gt 0 ]; then
@@ -175,6 +176,7 @@ jobs:
         env:
           BY_MAC_CERT_P12: ${{ secrets.BY_MAC_CERT_P12 }}
           BY_MAC_CERT_PASSWORD: ${{ secrets.BY_MAC_CERT_PASSWORD }}
+          BY_MAC_PROFILE: ${{ secrets.BY_MAC_PROFILE }}
           BY_SPARKLE_PRIVATE_KEY: ${{ secrets.BY_SPARKLE_PRIVATE_KEY }}
           BY_DEVELOPMENT_TEAM: ${{ vars.BY_DEVELOPMENT_TEAM }}
           VERSION: ${{ needs.prepare.outputs.version }}

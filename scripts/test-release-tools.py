@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Tests for the release tools that run outside Xcode: the version worked out from tags, the App
-Store Connect token, the appcast entry and the entitlements read from a signed binary.
+Store Connect token, the appcast entry, the entitlements read from a signed binary and the profile
+the Mac app is signed with.
 
     python3 scripts/test-release-tools.py
 """
 
 import base64
+import datetime
 import importlib.util
 import json
 import pathlib
@@ -29,6 +31,7 @@ def load(name, filename):
 
 asc = load("asc", "asc.py")
 entry = load("altstore_entry", "altstore-entry.py")
+mac_profile = load("mac_profile", "mac-profile.py")
 
 
 def run(*command, cwd=None, check=True):
@@ -183,6 +186,67 @@ class Entitlements(unittest.TestCase):
         (bundle / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": "Better"}))
         (bundle / "Better").write_bytes(macho({"keychain-access-groups": ["T.a"]}))
         self.assertEqual(entry.entitlements(bundle), {"keychain-access-groups": ["T.a"]})
+
+
+class MacProfile(unittest.TestCase):
+    APP = ("com.example.App", "TEAM", "iCloud.example.App")
+
+    def profile(self, **granted):
+        rights = {
+            "com.apple.application-identifier": "TEAM.com.example.App",
+            "com.apple.developer.icloud-container-identifiers": ["iCloud.example.App"],
+            "com.apple.developer.icloud-services": "*",
+            "com.apple.developer.icloud-container-environment": "Production",
+            "com.apple.developer.aps-environment": "production",
+            "keychain-access-groups": ["TEAM.*"],
+        }
+        rights.update(granted)
+        now = datetime.datetime.now()
+        return {"Name": "Test", "Platform": ["OSX"], "ProvisionsAllDevices": True, "Entitlements": rights,
+                "CreationDate": now, "ExpirationDate": now + datetime.timedelta(days=30),
+                "DeveloperCertificates": [b"certificate"]}
+
+    def test_a_fitting_profile(self):
+        self.assertEqual(mac_profile.problems(self.profile(), *self.APP), [])
+
+    def test_each_missing_right_is_refused(self):
+        for right, value in {
+            "com.apple.application-identifier": "TEAM.other",
+            "com.apple.developer.icloud-container-identifiers": ["iCloud.com.example.App"],
+            "com.apple.developer.icloud-services": [],
+            "com.apple.developer.icloud-container-environment": ["Development"],
+            "com.apple.developer.aps-environment": "development",
+            "keychain-access-groups": [],
+        }.items():
+            with self.subTest(right):
+                self.assertEqual(len(mac_profile.problems(self.profile(**{right: value}), *self.APP)), 1)
+
+    def test_expired_or_not_developer_id(self):
+        old = self.profile()
+        old["ExpirationDate"] = datetime.datetime(2020, 1, 1)
+        self.assertEqual(len(mac_profile.problems(old, *self.APP)), 1)
+        development = self.profile()
+        del development["ProvisionsAllDevices"]
+        self.assertEqual(len(mac_profile.problems(development, *self.APP)), 1)
+
+    def test_reads_the_signed_envelope(self):
+        data = b"\x30\x80envelope" + plistlib.dumps(self.profile()) + b"signature"
+        self.assertEqual(mac_profile.read(data)["Name"], "Test")
+        self.assertIsNone(mac_profile.read(b"nothing"))
+
+    def test_the_project_entitlements_are_filled_in_for_production(self):
+        with open(ROOT / "BetterYouTube/BetterYouTube/BetterYouTube-macOS.entitlements", "rb") as handle:
+            signed = mac_profile.entitlements(plistlib.load(handle), *self.APP)
+        self.assertEqual(signed["keychain-access-groups"], ["TEAM.com.example.App"])
+        self.assertEqual(signed["com.apple.developer.icloud-container-identifiers"], ["iCloud.example.App"])
+        self.assertEqual(signed["com.apple.developer.icloud-container-environment"], "Production")
+        self.assertEqual(signed["com.apple.developer.aps-environment"], "production")
+        self.assertNotIn("$(", repr(signed))
+
+    def test_entitlements_without_icloud_are_refused(self):
+        with open(ROOT / "BetterYouTube/BetterYouTube/BetterYouTube-macOS-PersonalTeam.entitlements", "rb") as handle:
+            with self.assertRaises(SystemExit):
+                mac_profile.entitlements(plistlib.load(handle), *self.APP)
 
 
 if __name__ == "__main__":

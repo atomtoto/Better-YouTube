@@ -10,13 +10,16 @@
 # scripts/appcast.py turns into the feed entry.
 #
 # Sparkle only installs a new version that satisfies the installed one's code signing requirement,
-# so every release is signed by the same certificate. The identity comes from
-# BY_MAC_SIGN_IDENTITY when it is set; otherwise the first Developer ID Application, Apple
-# Distribution or Apple Development certificate of the project's team is used. Ad-hoc signatures
-# are refused: Sparkle can never accept them.
+# so every release is signed by the same certificate: the Developer ID Application one of the
+# project's team, or the one BY_MAC_SIGN_IDENTITY names.
+#
+# The app embeds a Developer ID provisioning profile, which is what gives it iCloud sync, push and the
+# keychain its Google sign-in is kept in. It comes from BY_MAC_PROFILE (base64), from the file in
+# BY_MAC_PROFILE_PATH, or from the ones Xcode keeps on this Mac. Without one that allows all of
+# it, nothing is built.
 #
 # A runner has no keychain of yours: it is given the Developer ID certificate as BY_MAC_CERT_P12
-# (base64 .p12) with BY_MAC_CERT_PASSWORD, Sparkle's private key in BY_SPARKLE_PRIVATE_KEY (or a
+# (base64 .p12) with BY_MAC_CERT_PASSWORD, the profile in BY_MAC_PROFILE, Sparkle's private key in BY_SPARKLE_PRIVATE_KEY (or a
 # file in BY_SPARKLE_KEY_FILE), and an App Store Connect key for notarization (BY_ASC_KEY_ID,
 # BY_ASC_ISSUER, and the .p8 in BY_ASC_KEY_P8 or BY_ASC_KEY_PATH). A Mac that holds the certificate
 # and Sparkle's key in its login keychain, and a 'betteryoutube-notary' notarytool profile
@@ -66,13 +69,35 @@ mkdir -p "$work"
 team_override=()
 [ -z "${BY_DEVELOPMENT_TEAM:-}" ] || team_override=("DEVELOPMENT_TEAM=$BY_DEVELOPMENT_TEAM")
 
+# --- Settings and profile ------------------------------------------------------------------
+# Signing is done below, by hand: a runner has no Xcode account to let Xcode sign with. What the
+# signature needs is worked out first, so that a missing right stops the release here.
+settings="$(xcodebuild -project "$project" -scheme BetterYouTube -configuration Release \
+    BY_ICLOUD=YES -sdk macosx -showBuildSettings ${team_override[@]+"${team_override[@]}"} 2>/dev/null)"
+setting() { sed -n "/^ *$1 = /{s///p;q;}" <<< "$settings"; }
+team="$(setting DEVELOPMENT_TEAM)"
+bundle_id="$(setting PRODUCT_BUNDLE_IDENTIFIER)"
+container="$(setting BY_CLOUDKIT_CONTAINER)"
+entitlements_source="$root/BetterYouTube/$(setting CODE_SIGN_ENTITLEMENTS)"
+[ -f "$entitlements_source" ] || { echo "No entitlements at $entitlements_source." >&2; exit 1; }
+
+profiles=("$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+    "$HOME/Library/MobileDevice/Provisioning Profiles")
+if [ -n "${BY_MAC_PROFILE_PATH:-}" ]; then
+    profiles=("$BY_MAC_PROFILE_PATH")
+elif [ -n "${BY_MAC_PROFILE:-}" ]; then
+    profiles=("$work/secret.provisionprofile")
+    python3 -c 'import base64, sys; sys.stdout.buffer.write(base64.b64decode(sys.stdin.read()))' \
+        <<< "$BY_MAC_PROFILE" > "${profiles[0]}"
+fi
+python3 "$root/scripts/mac-profile.py" prepare --bundle-id "$bundle_id" --team "$team" \
+    --container "$container" --entitlements "$entitlements_source" --output "$work" "${profiles[@]}"
+profile="$work/embedded.provisionprofile"
+entitlements="$work/entitlements.plist"
+
 # --- Build ---------------------------------------------------------------------------------
-# Signing is done below, by hand: Xcode's automatic signing wants a Mac provisioning profile,
-# which the team this project builds with doesn't have — and without one, iCloud and push have no
-# entitlements to go with them. The app reads what it was signed with and hides iCloud sync. The
-# keychain access group is missing too, so it can't keep a Google sign-in (see Keychain.swift).
 echo "Building ${version} (${build})…"
-if ! xcodebuild -project "$project" -scheme BetterYouTube -configuration Release BY_ICLOUD=NO \
+if ! xcodebuild -project "$project" -scheme BetterYouTube -configuration Release BY_ICLOUD=YES \
         -destination 'generic/platform=macOS' -derivedDataPath "$work/DerivedData" \
         build CODE_SIGNING_ALLOWED=NO ${team_override[@]+"${team_override[@]}"} \
         MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" > "$work/build.log" 2>&1; then
@@ -87,15 +112,11 @@ built_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' 
 built_build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
 minimum_system="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$plist")"
 [ "$built_version" = "$version" ] || { echo "The build carries $built_version, not $version." >&2; exit 1; }
+built_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")"
+[ "$built_id" = "$bundle_id" ] || { echo "The build is $built_id, not $bundle_id." >&2; exit 1; }
 [ "$built_build" = "$build" ] || { echo "The build carries build $built_build, not $build." >&2; exit 1; }
 
 # --- Sign ----------------------------------------------------------------------------------
-settings="$(xcodebuild -project "$project" -scheme BetterYouTube -configuration Release \
-    BY_ICLOUD=NO -sdk macosx -showBuildSettings ${team_override[@]+"${team_override[@]}"} 2>/dev/null)"
-team="$(printf '%s\n' "$settings" | sed -n 's/^ *DEVELOPMENT_TEAM = //p' | head -1)"
-entitlements_source="$root/BetterYouTube/$(printf '%s\n' "$settings" | sed -n 's/^ *CODE_SIGN_ENTITLEMENTS = //p' | head -1)"
-bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")"
-
 identity="${BY_MAC_SIGN_IDENTITY:-}"
 
 # The certificate goes into a keychain of this run's own — one codesign can read without asking —
@@ -118,62 +139,15 @@ if [ -n "${BY_MAC_CERT_P12:-}" ]; then
 fi
 
 if [ -z "$identity" ]; then
-    identities="$(security find-identity -v -p codesigning | sed -n 's/^ *[0-9]*) [0-9A-F]* "\(.*\)"$/\1/p')"
-    for prefix in "Developer ID Application" "Apple Distribution" "Apple Development"; do
-        candidates="$(printf '%s\n' "$identities" | grep -F "$prefix: " || true)"
-        if [ -n "$candidates" ] && [ -n "$team" ]; then
-            by_team="$(printf '%s\n' "$candidates" | grep -F "($team)" || true)"
-            [ -n "$by_team" ] && candidates="$by_team"
-        fi
-        if [ -n "$candidates" ]; then
-            identity="$(printf '%s\n' "$candidates" | head -1)"
-            break
-        fi
-    done
+    identity="$(security find-identity -v -p codesigning \
+        | sed -n 's/^ *[0-9]*) [0-9A-F]* "\(Developer ID Application: .*\)"$/\1/p' \
+        | { grep -F "($team)" || true; } | sed -n 1p)"
 fi
 [ -n "$identity" ] || {
-    echo "No code signing certificate to sign with. Install one, or set BY_MAC_SIGN_IDENTITY." >&2
+    echo "No Developer ID Application certificate for team $team. Install it, or set BY_MAC_SIGN_IDENTITY." >&2
     exit 1
 }
 echo "Signing with: $identity"
-
-# The entitlements as the build would have used them, with the placeholders filled in. The keychain
-# access group needs a provisioning profile, which a hand-signed app has none of; iCloud and push
-# only come with one either.
-[ -f "$entitlements_source" ] || { echo "No entitlements at $entitlements_source." >&2; exit 1; }
-entitlements="$work/entitlements.plist"
-python3 - "$entitlements_source" "$bundle_id" > "$entitlements" <<'PY'
-import plistlib, sys
-
-source, bundle_id = sys.argv[1], sys.argv[2]
-with open(source, "rb") as handle:
-    entitlements = plistlib.load(handle)
-
-entitlements.pop("keychain-access-groups", None)
-for key in list(entitlements):
-    if key.startswith("com.apple.developer.icloud") or key == "com.apple.developer.aps-environment":
-        sys.exit(
-            "This build asks for iCloud or push, which a hand-signed app can't carry. "
-            "Run it with BY_ICLOUD set to NO for the release."
-        )
-
-def expand(value):
-    if isinstance(value, str):
-        return value.replace("$(PRODUCT_BUNDLE_IDENTIFIER)", bundle_id)
-    if isinstance(value, list):
-        return [expand(item) for item in value]
-    if isinstance(value, dict):
-        return {key: expand(item) for key, item in value.items()}
-    return value
-
-sys.stdout.buffer.write(plistlib.dumps(expand(entitlements)))
-PY
-
-# Apple notarizes Developer ID signatures only.
-if "$notarize" && [ "${identity#Developer ID Application:}" = "$identity" ]; then
-    echo "Not notarizing: '$identity' is not a Developer ID Application certificate." >&2
-    notarize=false
-fi
 
 # Nested code first, each piece signed as what it is, then the app. Never `--deep`, which gives
 # everything inside the app's entitlements: Sparkle's installer would run sandboxed and fail to
@@ -212,8 +186,11 @@ for extension in "$app"/Contents/PlugIns/*.appex; do
     esac
     sign --entitlements "$extension_entitlements" "$extension"
 done
+cp "$profile" "$app/Contents/embedded.provisionprofile"
 sign --entitlements "$entitlements" "$app"
 codesign --verify --deep --strict "$app"
+codesign -d --extract-certificates="$work/signer" "$app" 2> /dev/null
+python3 "$root/scripts/mac-profile.py" check-certificate "$profile" "$work/signer0"
 
 requirement="$(codesign -d -r- "$app" 2>&1 | sed -n 's/^designated => //p')"
 case "$requirement" in
