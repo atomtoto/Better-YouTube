@@ -55,6 +55,9 @@ struct BetterYouTubeApp: App {
                 // and a two-column feed, and tall enough that the expanded player has the
                 // video *and* its details on screen at once.
                 .frame(minWidth: 880, minHeight: 620)
+                // A link, a search or a video handed over goes to the window that is open. Left to
+                // itself, the system opened one more window for each.
+                .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 #endif
         }
         #if os(macOS)
