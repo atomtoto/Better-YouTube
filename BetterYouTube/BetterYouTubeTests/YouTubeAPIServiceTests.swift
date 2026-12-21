@@ -437,6 +437,31 @@ struct YouTubeAPIServiceTests {
         #expect(VideoDetailViewModel.forVideo(other).video.id == "y")
     }
 
+    @Test("details that failed once are read again, and then only once")
+    @MainActor
+    func playerDetailsAfterAFailure() async throws {
+        let stub = StubAPI()
+        stub.respond(to: "videos") { _ in Fixture.error(status: 500, message: "Nope") }
+        stub.respond(to: "commentThreads") { _ in Fixture.json(["items": []]) }
+        stub.respond(to: "channels") { _ in Fixture.channels(["UC1"]) }
+        let details = VideoDetailViewModel(
+            video: Video(id: "x", title: "Video x", channelId: "UC1", channelTitle: "Channel",
+                         description: "", thumbnailURL: nil, publishedAt: nil),
+            service: stub.service
+        )
+        await details.loadAll()
+        #expect(details.errorMessage == "Nope")
+
+        stub.respond(to: "videos") { _ in Fixture.videos(["x"]) }
+        await details.loadAll()
+        #expect(details.errorMessage == nil)
+        #expect(details.video.viewCount == 1234)
+
+        let read = stub.requests.count
+        await details.loadAll()
+        #expect(stub.requests.count == read)
+    }
+
     // MARK: YouTube's suggestions
 
     @Test("YouTube's suggestion list is read from the second element")

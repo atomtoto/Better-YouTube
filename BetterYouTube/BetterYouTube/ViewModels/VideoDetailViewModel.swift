@@ -12,7 +12,7 @@ final class VideoDetailViewModel: ObservableObject {
     @Published private(set) var commentOrder: CommentOrder = .relevance
     @Published private(set) var isLoadingMoreComments = false
     @Published private(set) var commentsLoadMoreError: String?
-    @Published var errorMessage: String?
+    @Published private(set) var errorMessage: String?
     @Published var commentsError: String?
     @Published var commentActionError: String?
     @Published private(set) var repliesByParent: [String: [VideoComment]] = [:]
@@ -168,6 +168,9 @@ final class VideoDetailViewModel: ObservableObject {
 
     /// Feed and playlist entries arrive without statistics; fetch the full record.
     func refreshDetails() async {
+        // Left from an earlier read, it would pass for this one's, and have everything read again
+        // each time the player opens.
+        errorMessage = nil
         do {
             guard var updated = try await service.video(id: video.id) else { return }
             // This lands a moment after the screen opens, which is long enough for a like to
