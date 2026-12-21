@@ -11,6 +11,9 @@ struct PlaylistPickerView: View {
     @State private var loading = true
     @State private var containedPlaylistIDs: Set<String> = []
     @State private var checkingPlaylistIDs: Set<String> = []
+    /// Playlists that couldn't be checked for the video. Their row shows it as absent, which is a
+    /// guess: taken for true, it would add the video a second time.
+    @State private var uncheckedPlaylistIDs: Set<String> = []
     @State private var cachedItemIDs: [String: [String]] = [:]
     @State private var mutatingID: String?
     @State private var statusMessage: String?
@@ -283,6 +286,7 @@ struct PlaylistPickerView: View {
             playlists = []
             containedPlaylistIDs = []
             checkingPlaylistIDs = []
+            uncheckedPlaylistIDs = []
             cachedItemIDs = [:]
             loading = false
             return
@@ -306,25 +310,30 @@ struct PlaylistPickerView: View {
             let fetched = allPlaylists
                 .filter { $0.id != "WL" && $0.id != "HL" && $0.id != "LL" }
             containedPlaylistIDs = []
+            uncheckedPlaylistIDs = []
             cachedItemIDs = [:]
             playlists = fetched
 
             if let video = singleVideo, isSingleVideo {
                 checkingPlaylistIDs = Set(fetched.map(\.id))
                 loading = false
-                await withTaskGroup(of: (String, [String]).self) { group in
+                await withTaskGroup(of: (String, [String]?).self) { group in
                     for playlist in fetched {
                         group.addTask {
-                            let items = (try? await YouTubeAPIService.shared.playlistItemIds(
+                            let items = try? await YouTubeAPIService.shared.playlistItemIds(
                                 playlistId: playlist.id,
                                 videoId: video.id
-                            )) ?? []
+                            )
                             return (playlist.id, items)
                         }
                     }
                     for await (playlistId, items) in group where !Task.isCancelled {
                         _ = withAnimation {
                             checkingPlaylistIDs.remove(playlistId)
+                        }
+                        guard let items else {
+                            uncheckedPlaylistIDs.insert(playlistId)
+                            continue
                         }
                         if !items.isEmpty {
                             cachedItemIDs[playlistId] = items
@@ -398,6 +407,19 @@ struct PlaylistPickerView: View {
                     statusMessage = String(localized: "Removed from \(playlist.title).")
                 }
             } else {
+                if uncheckedPlaylistIDs.contains(playlist.id) {
+                    let ids = try await YouTubeAPIService.shared.playlistItemIds(
+                        playlistId: playlist.id,
+                        videoId: video.id
+                    )
+                    uncheckedPlaylistIDs.remove(playlist.id)
+                    // Already there, as the row now says.
+                    if !ids.isEmpty {
+                        cachedItemIDs[playlist.id] = ids
+                        _ = withAnimation { containedPlaylistIDs.insert(playlist.id) }
+                        return
+                    }
+                }
                 let newItemId = try await YouTubeAPIService.shared.addToPlaylist(
                     playlistId: playlist.id,
                     videoId: video.id
