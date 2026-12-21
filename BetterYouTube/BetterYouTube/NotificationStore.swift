@@ -51,6 +51,9 @@ final class NotificationStore: ObservableObject {
 
     @Published var mode: NotificationMode { didSet { persist() } }
     @Published private(set) var channelOptIns: Set<String> = []
+    /// Channels whose bell was turned off here. YouTube's inbox goes on naming them, and the next
+    /// import, a quarter of an hour later, would turn it back on without this.
+    private var channelOptOuts: Set<String> = []
     @Published private(set) var items: [NotificationItem] = []
     @Published private(set) var isImportingYouTube = false
     @Published private(set) var lastYouTubeImport: YouTubeImport?
@@ -114,6 +117,8 @@ final class NotificationStore: ObservableObject {
         var knownChannels: Set<String>?
         /// Oldest first. Absent from files written before removals were remembered.
         var dismissedVideoIds: [String]?
+        /// Absent from files written before a bell turned off was remembered.
+        var channelOptOuts: Set<String>?
     }
 
     private var fileURL: URL
@@ -131,6 +136,7 @@ final class NotificationStore: ObservableObject {
         guard url != fileURL else { return }
         fileURL = url
         channelOptIns = []
+        channelOptOuts = []
         items = []
         seenOrder = []
         seenVideoIds = []
@@ -149,6 +155,7 @@ final class NotificationStore: ObservableObject {
             return
         }
         channelOptIns = snapshot.channelOptIns
+        channelOptOuts = snapshot.channelOptOuts ?? []
         items = snapshot.items
         seenOrder = snapshot.seenVideoIds
         seenVideoIds = Set(snapshot.seenVideoIds)
@@ -220,8 +227,10 @@ final class NotificationStore: ObservableObject {
     func toggleOptIn(_ channelId: String) {
         if channelOptIns.contains(channelId) {
             channelOptIns.remove(channelId)
+            channelOptOuts.insert(channelId)
         } else {
             channelOptIns.insert(channelId)
+            channelOptOuts.remove(channelId)
             // Opting a channel in implies wanting notifications at all.
             if mode == .off { mode = .selected }
         }
@@ -315,18 +324,17 @@ final class NotificationStore: ObservableObject {
                 return YouTubeImport(failure: YouTubeFeedIssue.nothingFound.localizedDescription)
             }
 
-            let channels = Set(videos.map(\.channelId).filter { !$0.isEmpty })
-            channelOptIns.formUnion(channels)
             if enableNotifications, mode == .off { mode = .selected }
-
             let imported = absorbYouTubeNotifications(videos)
+            let channels = Set(videos.map(\.channelId).filter { !$0.isEmpty })
             return YouTubeImport(notifications: imported, channels: channels.count)
         } catch {
             return YouTubeImport(failure: error.localizedDescription)
         }
     }
 
-    /// Adds what YouTube's inbox holds to this one, and returns how many were new here.
+    /// Adds what YouTube's inbox holds to this one, turns the bell on for the channels behind it,
+    /// and returns how many notifications were new here.
     ///
     /// YouTube has already shown you these, so they land in the inbox read, and counted as seen —
     /// announcing them again as banners would be the app shouting yesterday's news. The ones you
@@ -344,6 +352,7 @@ final class NotificationStore: ObservableObject {
         items.append(contentsOf: imported)
         items.sort { $0.date > $1.date }
         if items.count > 100 { items.removeLast(items.count - 100) }
+        channelOptIns.formUnion(Set(videos.map(\.channelId).filter { !$0.isEmpty }).subtracting(channelOptOuts))
 
         markSeen(videos.map(\.id))
         hasBootstrapped = true
@@ -389,6 +398,7 @@ final class NotificationStore: ObservableObject {
     func eraseEverything() {
         items = []
         channelOptIns = []
+        channelOptOuts = []
         seenVideoIds = []
         seenOrder = []
         dismissedOrder = []
@@ -410,7 +420,8 @@ final class NotificationStore: ObservableObject {
             seenVideoIds: seenOrder,
             hasBootstrapped: hasBootstrapped,
             knownChannels: knownChannels,
-            dismissedVideoIds: dismissedOrder
+            dismissedVideoIds: dismissedOrder,
+            channelOptOuts: channelOptOuts
         )
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),

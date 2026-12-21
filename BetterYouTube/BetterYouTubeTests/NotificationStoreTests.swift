@@ -87,6 +87,28 @@ struct NotificationStoreTests {
         #expect(relaunched.items.map(\.id) == ["d"])
     }
 
+    @Test("a bell turned off here stays off, however often YouTube's inbox names the channel")
+    func bellsTurnedOffStayOff() {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("notifications-\(UUID().uuidString).json")
+        let store = NotificationStore(fileURL: url)
+        _ = store.absorbYouTubeNotifications([video("a", channel: "UC1"), video("b", channel: "UC2")])
+        #expect(store.channelOptIns == ["UC1", "UC2"])
+
+        store.toggleOptIn("UC1")
+        _ = store.absorbYouTubeNotifications([video("a", channel: "UC1"), video("b", channel: "UC2")])
+        #expect(store.channelOptIns == ["UC2"])
+
+        let relaunched = NotificationStore(fileURL: url)
+        _ = relaunched.absorbYouTubeNotifications([video("c", channel: "UC1")])
+        #expect(relaunched.channelOptIns == ["UC2"])
+
+        // Turned on again, it is like any other.
+        relaunched.toggleOptIn("UC1")
+        _ = relaunched.absorbYouTubeNotifications([video("d", channel: "UC1")])
+        #expect(relaunched.channelOptIns == ["UC1", "UC2"])
+    }
+
     @Test("the ledger survives a relaunch in order")
     func ledgerPersists() {
         let url = FileManager.default.temporaryDirectory

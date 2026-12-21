@@ -151,6 +151,7 @@ extension NotificationService: @preconcurrency UNUserNotificationCenterDelegate 
 
         if let item = NotificationStore.shared.items.first(where: { $0.videoId == videoId }) {
             NotificationStore.shared.markRead(item)
+            await updateBadge()
         }
     }
 }

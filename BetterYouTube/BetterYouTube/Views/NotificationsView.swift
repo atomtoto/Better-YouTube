@@ -33,6 +33,7 @@ struct NotificationsView: View {
                             Button {
                                 store.markRead(item)
                                 dismiss()
+                                Task { await notifications.updateBadge() }
                                 Task { await player.open(videoId: item.videoId, fallback: item.video) }
                             } label: {
                                 NotificationRow(item: item, avatarURL: channelAvatars[item.channelId])
@@ -64,7 +65,10 @@ struct NotificationsView: View {
                                 .disabled(watchLater.pendingVideoIDs.contains(item.videoId))
                             }
                         }
-                        .onDelete { store.remove(at: $0) }
+                        .onDelete {
+                            store.remove(at: $0)
+                            Task { await notifications.updateBadge() }
+                        }
                     }
                     .listStyle(.plain)
                     .refreshable { await refresh() }
@@ -148,7 +152,8 @@ struct NotificationsView: View {
         guard !isRefreshing else { return }
         isRefreshing = true
         if YouTubeWebSession.shared.isSignedIn {
-            _ = await store.importFromYouTube()
+            // Reading the inbox again is not asking for notifications: they may be off on purpose.
+            _ = await store.importFromYouTube(enableNotifications: false)
         }
         await BackgroundRefresh.checkForNewVideos(force: true)
         isRefreshing = false
