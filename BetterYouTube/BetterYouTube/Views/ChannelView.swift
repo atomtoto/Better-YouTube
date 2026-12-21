@@ -55,13 +55,13 @@ struct ChannelView: View {
                     }
                 }
                 .minimizesPlayerBarOnScroll()
-                .warmPage()
             } else if let message = viewModel.errorMessage {
                 loadFailed("Couldn't Load Channel", message)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .warmPage()
         .navigationTitle(channel?.title ?? String(localized: "Channel"))
         .inlineNavigationBar()
         .toolbar {

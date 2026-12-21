@@ -510,10 +510,10 @@ struct PlaylistDetailView: View {
                 }
                 .listStyle(.plain)
                 .minimizesPlayerBarOnScroll()
-                .warmPage()
                 .refreshable { await loadFromTheStart() }
             }
         }
+        .warmPage()
         .navigationTitle(playlist.title)
         .inlineNavigationBar()
         .toolbar {

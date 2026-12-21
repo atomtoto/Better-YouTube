@@ -132,6 +132,9 @@ private struct SearchScreen: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The whole page rather than its two lists: the spinner between them was on white, and
+            // every search flashed.
+            .warmPage()
             .animation(.easeOut(duration: 0.2), value: phase)
     }
 
@@ -232,7 +235,6 @@ private struct SearchScreen: View {
                 }
                 .listStyle(.plain)
                 .scrollDismissesKeyboard(.interactively)
-                .warmPage()
                 .minimizesPlayerBarOnScroll()
             }
         }
@@ -295,7 +297,6 @@ private struct SearchScreen: View {
         // Each search starts from the top of its results, wherever the last one was left.
         .id(viewModel.searchID)
         .scrollDismissesKeyboard(.immediately)
-        .warmPage()
         .minimizesPlayerBarOnScroll()
     }
 
