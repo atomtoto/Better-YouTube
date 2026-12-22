@@ -230,6 +230,10 @@ final class PlayerManager: ObservableObject {
     private var lastRecordedPosition: PlaybackPosition?
     private var isShellLoaded = false
     private var isLoadingShell = false
+    /// How long the page has to report back before the player says it didn't.
+    private let handshakeTimeout: Duration
+    /// When WebKit last lost the page — see `webContentDidTerminate`.
+    private var lastPageLoss: Date?
     /// YouTube refuses to start in a zero-sized, off-screen player, so nothing loads until the
     /// surface is really on screen.
     private var isSurfaceOnScreen = false
@@ -302,7 +306,8 @@ final class PlayerManager: ObservableObject {
         try await LocalDownloadResolver.shared.resolvePlaybackURL(videoID: $0)
     }, downloadedMediaURL: @escaping @MainActor (String) -> URL? = {
         DownloadStore.shared.readyMediaURL(for: $0)
-    }) {
+    }, handshakeTimeout: Duration = .seconds(8)) {
+        self.handshakeTimeout = handshakeTimeout
         self.resolveAudio = resolveAudio
         self.resolveVideo = resolveVideo
         self.downloadedMediaURL = downloadedMediaURL
@@ -839,12 +844,15 @@ final class PlayerManager: ObservableObject {
         }
     }
 
-    /// If the page never reports back, say so rather than leaving a black player.
+    /// If the page never reports back, say so rather than leaving a black player — and stop
+    /// counting on it, so that the next video asked for loads a new one. Still taken for loading,
+    /// it left every video after it on a spinner, with nothing to give up on them.
     private func startWatchdog() {
         watchdog?.cancel()
-        watchdog = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 8_000_000_000)
+        watchdog = Task { [weak self, handshakeTimeout] in
+            try? await Task.sleep(for: handshakeTimeout)
             guard !Task.isCancelled, let self, !self.isShellLoaded else { return }
+            self.isLoadingShell = false
             self.issue = .noResponse
             self.setBuffering(false)
         }
@@ -853,9 +861,53 @@ final class PlayerManager: ObservableObject {
     /// Reported by the navigation delegate when the page itself fails to load.
     func handleLoadFailure(_ message: String) {
         guard !isShellLoaded, !usesNativeCarPlayPlayback else { return }
+        // What went wrong is known: the watchdog would put its vaguer answer over it.
+        watchdog?.cancel()
         isLoadingShell = false
         setBuffering(false)
         issue = .loadFailed(message)
+    }
+
+    /// WebKit lost the process the page runs in, which iOS ends when memory runs short — most
+    /// often with the app away. The page is blank from then on and answers nothing: the player
+    /// stayed black, still said to be playing. It is loaded again, with the video where it had
+    /// got to; WebKit can only do that by itself for an address, not for a page the app wrote.
+    func webContentDidTerminate() {
+        let shouldPlay = audioShouldPlay && (isPlaying || isBuffering || backgroundAudioRequested)
+        let isRepeated = lastPageLoss.map { Date.now.timeIntervalSince($0) < 10 } ?? false
+        lastPageLoss = .now
+        watchdog?.cancel()
+        isShellLoaded = false
+        isLoadingShell = false
+        loadedVideoId = nil
+        loadedPlaybackID = nil
+        pictureInPictureFrame = nil
+        #if os(iOS)
+        // Its window went with it. With the app away, the sound goes on alone from here.
+        if isEmbedInPictureInPicture { embedPictureInPictureDidChange(false) }
+        #endif
+        guard currentVideo != nil, desiredVideoId != nil, !isLocal, !usesNativeCarPlayPlayback else { return }
+
+        pendingSeekTime = progress.currentTime
+        isRestoringPosition = false
+        // The page comes back at its own speed and quality.
+        rateAppliedPlaybackID = nil
+        qualityPreferenceAppliedTo = nil
+        hasChosenQuality = false
+        embedStartsPlaying = shouldPlay
+        // The native player still carries the sound: the page takes it over once it plays.
+        embedStartsMuted = isReturningToEmbed
+        if !isReturningToEmbed { setPlaying(false) }
+        setBuffering(false)
+        // A page that doesn't last isn't loaded over and over: Play asks for it again.
+        guard !isRepeated else {
+            issue = .loadFailed(String(localized: "the page stopped twice in a row"))
+            return
+        }
+        // Away, the video waits for the app to be back — see `appWillEnterForeground`.
+        guard isOnScreen else { return }
+        setBuffering(shouldPlay)
+        sync()
     }
 
     /// Resolves a video ID — from a notification, a link, YouTube's own page — and plays it.
@@ -915,6 +967,12 @@ final class PlayerManager: ObservableObject {
             // Play on the lock screen for a video paused before the app left: the embed can't
             // play from there, so its sound starts on the file player.
             handOffToBackgroundAudio()
+        } else if !isShellLoaded, !isLoadingShell, desiredVideoId != nil {
+            // The page never came, or was lost: Play asks for it again.
+            issue = nil
+            embedStartsPlaying = true
+            setBuffering(true)
+            sync()
         } else {
             evaluate("resume()")
         }
@@ -1310,14 +1368,17 @@ final class PlayerManager: ObservableObject {
             return
         }
         guard isBackgroundAudio else {
-            guard wasWaitingForSound, !isLocal else { return }
-            if desiredVideoId == nil {
+            guard !isLocal else { return }
+            if wasWaitingForSound, desiredVideoId == nil {
                 // A video started while away whose sound never arrived: the embed plays it now.
                 embedStartsPlaying = audioShouldPlay
                 desiredVideoId = video.id
                 loadedVideoId = nil
                 sync()
-            } else if audioShouldPlay {
+            } else if !isShellLoaded, issue == nil {
+                // WebKit lost the page while the app was away.
+                sync()
+            } else if wasWaitingForSound, audioShouldPlay {
                 evaluate("resume()")
             }
             return

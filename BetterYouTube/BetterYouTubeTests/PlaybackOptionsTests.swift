@@ -185,6 +185,15 @@ struct StreamIndexTests {
         let noIndex: [UInt8] = [0, 0, 0, 8] + Array("moof".utf8)
         #expect(StreamIndex.parse(Data(noIndex), url: url) == .invalid)
     }
+
+    @Test("A size too large to be one is refused rather than counted with")
+    func impossibleSize() {
+        let long: [UInt8] = [0, 0, 0, 1] + Array("moov".utf8)
+        let beyondSigned = long + Array(repeating: 0xFF, count: 8)
+        #expect(StreamIndex.parse(Data(beyondSigned), url: url) == .invalid)
+        let overflowing: [UInt8] = Array(stream[..<16]) + long + [0x7F] + Array(repeating: 0xFF, count: 7)
+        #expect(StreamIndex.parse(Data(overflowing), url: url) == .invalid)
+    }
 }
 
 #if os(iOS)

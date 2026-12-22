@@ -22,11 +22,20 @@ final class PlayerNavigationBridge: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        let message = error.localizedDescription
-        Task { @MainActor [weak owner] in owner?.handleLoadFailure(message) }
+        report(error)
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        report(error)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        owner?.webContentDidTerminate()
+    }
+
+    private func report(_ error: Error) {
+        // One load making way for another, which has yet to fail.
+        guard (error as NSError).code != NSURLErrorCancelled else { return }
         let message = error.localizedDescription
         Task { @MainActor [weak owner] in owner?.handleLoadFailure(message) }
     }

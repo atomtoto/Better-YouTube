@@ -106,13 +106,14 @@ final class LocalPlayback {
     // MARK: - Transport
 
     /// Points the player at a file. Re-loading the file already playing is a no-op, so replaying a
-    /// video from a list doesn't restart what is already on screen.
+    /// video from a list doesn't restart what is already on screen — unless it failed: AVPlayer
+    /// never plays an item that did, and asking again has to be worth something.
     /// `ranged` is for a stream the player fetches itself; a stream handed to an AirPlay
     /// receiver — CarPlay's video — has to stay a plain URL the receiver can fetch. With the
     /// stream's `index`, the player is handed it as a playlist of its pieces instead, and starts
     /// anywhere in it at once.
     func load(url: URL, ranged: Bool = true, index: StreamIndex? = nil) {
-        guard currentURL != url else { return }
+        guard currentURL != url || player.currentItem?.status == .failed else { return }
         currentURL = url
         pendingSeek = nil
         seekGeneration += 1
@@ -498,10 +499,12 @@ struct StreamIndex: Sendable, Equatable {
             var header = 8
             if size == 1 {
                 guard offset + 16 <= bytes.count else { return .needs(Int64(offset + 16)) }
-                size = Int64(read(bytes, offset + 8, 8))
+                // Any 64-bit value can be written there, a file no longer than it can be read.
+                guard let long = Int64(exactly: read(bytes, offset + 8, 8)) else { return .invalid }
+                size = long
                 header = 16
             }
-            guard size >= Int64(header) else { return .invalid }
+            guard size >= Int64(header), size <= Int64.max - Int64(offset) else { return .invalid }
             let end = Int64(offset) + size
             if type == "sidx" {
                 guard end <= Int64(bytes.count) else { return .needs(end) }
@@ -529,7 +532,8 @@ struct StreamIndex: Sendable, Equatable {
         let wide = version == 0 ? 4 : 8
         guard take(wide) != nil, let firstOffset = take(wide), take(2) != nil,
               let count = take(2), count > 0 else { return nil }
-        var position = boxEnd + Int64(firstOffset)
+        guard let gap = Int64(exactly: firstOffset), gap <= Int64.max / 2 else { return nil }
+        var position = boxEnd + gap
         var segments: [Segment] = []
         for _ in 0..<count {
             guard let reference = take(4), let duration = take(4), take(4) != nil else { return nil }

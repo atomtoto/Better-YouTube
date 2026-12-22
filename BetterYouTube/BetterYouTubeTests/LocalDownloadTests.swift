@@ -126,6 +126,16 @@ struct LocalDownloadQueueTests {
         manager.removeAll()
     }
 
+    @Test("A download that failed stays in the list, where trying again is offered")
+    func failedDownloadIsListed() {
+        let store = makeStore()
+        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        let video = testVideo()
+        store.upsert(DownloadRecord(video: video, state: .failed("Expired link"), quality: .medium))
+        #expect(store.pendingRecords.map(\.id) == [video.id])
+        #expect(store.readyRecords.isEmpty)
+    }
+
     @Test func rangedTracksResumeFromSavedOffset() async throws {
         let server = try await FixtureHTTPServer.start()
         defer { server.stop() }
@@ -428,6 +438,25 @@ struct NativeLocalPlayerTests {
         #expect(received == [true])
         playback.stop()
         #expect(received == [true, false])
+    }
+
+    @Test("A file that failed is loaded again when it is asked for again")
+    func failedFileIsLoadedAgain() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("video.mp4")
+        try Data("not a video".utf8).write(to: file)
+        let playback = LocalPlayback()
+        defer { playback.stop() }
+        playback.load(url: file)
+        let failed = try #require(playback.player.currentItem)
+        let deadline = Date().addingTimeInterval(5)
+        while failed.status != .failed, Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(failed.status == .failed)
+
+        playback.load(url: file)
+        #expect(playback.player.currentItem !== failed)
     }
 
     @Test("Background audio detaches only the presentation and restores the same player item")

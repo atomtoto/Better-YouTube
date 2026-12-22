@@ -57,6 +57,74 @@ struct PlayerWebBridgeTests {
         #expect(!owner.hasWebView)
     }
 
+    @Test("A page that never answers is given up on, and so is the next video's")
+    func pageNeverAnswers() async throws {
+        let owner = PlayerManager(downloadedMediaURL: { _ in nil }, handshakeTimeout: .milliseconds(200))
+        defer { owner.close() }
+        // Nothing can report back without its handler.
+        owner.webView.configuration.userContentController.removeScriptMessageHandler(forName: "player")
+        owner.play(video())
+        owner.surfaceDidAppear()
+        try await waitUntil { owner.issue == .noResponse }
+
+        owner.play(video())
+        #expect(owner.issue == nil)
+        try await waitUntil { owner.issue == .noResponse }
+    }
+
+    @Test("What went wrong with a page isn't replaced by its silence, and a load cut short isn't a failure")
+    func loadFailureStays() async throws {
+        let owner = PlayerManager(downloadedMediaURL: { _ in nil }, handshakeTimeout: .milliseconds(300))
+        defer { owner.close() }
+        let webView = owner.webView
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "player")
+        let navigation = try #require(webView.navigationDelegate as? PlayerNavigationBridge)
+        owner.play(video())
+        owner.surfaceDidAppear()
+        navigation.webView(webView, didFail: nil, withError: URLError(.cancelled))
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(owner.issue == nil)
+
+        owner.handleLoadFailure("offline")
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(owner.issue == .loadFailed("offline"))
+    }
+
+    @Test("A page WebKit lost is loaded again where the video was, but not over and over")
+    func lostPage() async throws {
+        let owner = PlayerManager(downloadedMediaURL: { _ in nil })
+        defer { owner.close() }
+        let webView = owner.webView
+        let navigation = try #require(webView.navigationDelegate as? PlayerNavigationBridge)
+        let script = PlayerScriptBridge(owner: owner)
+        let video = video()
+        owner.play(video)
+        let playbackID = try #require(owner.playbackID)
+        func report(_ event: [String: Any]) {
+            script.handleMessage(event.merging(["videoID": video.id, "playbackID": playbackID]) { $1 })
+        }
+        report(["type": "ready"])
+        report(["type": "state", "state": 1])
+        report(["type": "time", "time": 42.0, "duration": 300.0])
+        try await waitUntil { owner.isPlaying && owner.progress.currentTime == 42 }
+
+        navigation.webViewWebContentProcessDidTerminate(webView)
+        #expect(!owner.isPlaying)
+        #expect(owner.isBuffering)
+        #expect(owner.issue == nil)
+        #expect(owner.progress.currentTime == 42)
+
+        navigation.webViewWebContentProcessDidTerminate(webView)
+        #expect(!owner.isBuffering)
+        guard case .loadFailed = owner.issue else {
+            Issue.record("A page lost twice in a row was loaded again")
+            return
+        }
+        // Asking for it is another matter.
+        owner.resume()
+        #expect(owner.issue == nil)
+    }
+
     private func video() -> Video {
         Video(id: UUID().uuidString, title: "Fixture", channelId: "fixture", channelTitle: "Fixture",
               description: "", thumbnailURL: nil, publishedAt: nil)
