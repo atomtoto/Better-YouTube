@@ -1323,7 +1323,9 @@ final class PlayerManager: ObservableObject {
             return
         }
         isBackgroundAudio = false
-        let shouldPlay = audioShouldPlay && isPlaying
+        // Back before the sound has started counts as playing too: only waiting for its stream,
+        // the native player says it isn't, and the video came back paused.
+        let shouldPlay = audioShouldPlay && (isPlaying || isBuffering)
         let position = progress.currentTime
         // Playing, the sound carries on from the native player while the embed loads back in,
         // muted, and the embed takes over once it plays — see `finishReturnToEmbed`. Stopping

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 #if os(iOS)
+import AVFoundation
 import UIKit
 #endif
 @testable import BetterYouTube
@@ -193,7 +194,7 @@ struct BackgroundPlaybackTests {
     @Test("Leaving the app moves a streamed video's sound to the native player, and returning gives it back to the embed")
     func handoffAndReturn() async throws {
         UserDefaults.standard.removeObject(forKey: BackgroundPlaybackPreference.storageKey)
-        let audio = try audioFixture()
+        let audio = try silence()
         let player = PlayerManager(resolveAudio: { _ in audio }, downloadedMediaURL: { _ in nil })
         defer {
             NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -205,8 +206,7 @@ struct BackgroundPlaybackTests {
         #expect(player.source == .embed)
 
         NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
-        try await waitUntil { player.source == .local(audio) }
-        #expect(player.isPlaying)
+        try await waitUntil { player.source == .local(audio) && player.isPlaying }
 
         NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
         #expect(player.source == .embed)
@@ -217,10 +217,33 @@ struct BackgroundPlaybackTests {
         #expect(player.local.player.currentItem == nil)
     }
 
+    @Test("Coming back before the sound has started goes on playing, unless it was paused", arguments: [false, true])
+    func returnBeforeTheSoundStarts(isPaused: Bool) async throws {
+        UserDefaults.standard.removeObject(forKey: BackgroundPlaybackPreference.storageKey)
+        let audio = try silence()
+        let player = PlayerManager(resolveAudio: { _ in audio }, downloadedMediaURL: { _ in nil })
+        defer {
+            NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+            player.close()
+        }
+        player.play(video())
+        player.resume()
+        NotificationCenter.default.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        try await waitUntil { player.source == .local(audio) }
+        if isPaused { player.pause() }
+
+        // What the native player reports while it waits for the first piece of a stream.
+        player.local.onPlayingChanged?(false)
+        player.local.onBufferingChanged?(true)
+        NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        #expect(player.source == .embed)
+        #expect(player.isPlaying == !isPaused)
+    }
+
     @Test("A Picture in Picture window the lock closes hands the sound to the native player")
     func pictureInPictureClosedWhileAway() async throws {
         UserDefaults.standard.removeObject(forKey: BackgroundPlaybackPreference.storageKey)
-        let audio = try audioFixture()
+        let audio = try silence()
         let player = PlayerManager(resolveAudio: { _ in audio }, downloadedMediaURL: { _ in nil })
         defer {
             NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
@@ -237,8 +260,7 @@ struct BackgroundPlaybackTests {
 
         // The lock closes the window: the sound carries on alone.
         player.embedPictureInPictureDidChange(false)
-        try await waitUntil { player.source == .local(audio) }
-        #expect(player.isPlaying)
+        try await waitUntil { player.source == .local(audio) && player.isPlaying }
     }
 
     @Test("With Background Playback off, leaving the app pauses instead")
@@ -261,9 +283,16 @@ struct BackgroundPlaybackTests {
         #expect(player.source == .embed)
     }
 
-    private func audioFixture() throws -> URL {
-        try #require(Bundle(for: BackgroundFixtureMarker.self)
-            .url(forResource: "audio", withExtension: "m4a", subdirectory: "Fixtures"))
+    /// A minute without a sound. The one-second fixture could be over, on a busy machine, before
+    /// a test got to see that it was playing.
+    private func silence() throws -> URL {
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 8_000, channels: 1))
+        let minute = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 60 * 8_000))
+        minute.frameLength = minute.frameCapacity
+        minute.floatChannelData?[0].update(repeating: 0, count: Int(minute.frameLength))
+        let url = FileManager.default.temporaryDirectory.appending(path: "silence.caf")
+        try AVAudioFile(forWriting: url, settings: format.settings).write(from: minute)
+        return url
     }
 
     private func video() -> Video {
@@ -295,8 +324,6 @@ struct BackgroundPlaybackTests {
         Issue.record("Timed out")
     }
 }
-
-private final class BackgroundFixtureMarker: NSObject {}
 #endif
 
 /// The lock screen's transport: what is playing, and what the buttons either side of it reach.
