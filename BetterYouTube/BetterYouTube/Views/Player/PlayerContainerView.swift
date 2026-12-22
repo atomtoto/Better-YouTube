@@ -1114,6 +1114,9 @@ private struct FloatingPlayerButtonFace: View {
             .foregroundStyle(.white)
             .frame(width: diameter, height: diameter)
             .glassEffect(.regular.interactive(), in: Circle())
+            // White on the picture, whatever the app's appearance: with Reduce Transparency, the
+            // glass of a light one is a white disc.
+            .environment(\.colorScheme, .dark)
     }
 }
 
