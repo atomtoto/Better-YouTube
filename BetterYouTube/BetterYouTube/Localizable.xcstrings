@@ -10172,6 +10172,22 @@
         }
       }
     },
+    "Try a different search term, or search without the filters." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essaie un autre terme de recherche, ou cherche sans les filtres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prueba con otro término de búsqueda, o busca sin los filtros."
+          }
+        }
+      }
+    },
     "Try a different search term." : {
       "localizations" : {
         "fr" : {

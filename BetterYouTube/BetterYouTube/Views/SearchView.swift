@@ -148,11 +148,20 @@ private struct SearchScreen: View {
             }
             .transition(.opacity)
         case .noResults:
-            ContentUnavailableView(
-                "No Results",
-                systemImage: "magnifyingglass",
-                description: Text("Try a different search term.")
-            )
+            // The filters stay on from one search to the next, and can be all there is to blame.
+            ContentUnavailableView {
+                Label("No Results", systemImage: "magnifyingglass")
+            } description: {
+                if viewModel.filters.isDefault {
+                    Text("Try a different search term.")
+                } else {
+                    Text("Try a different search term, or search without the filters.")
+                }
+            } actions: {
+                if !viewModel.filters.isDefault {
+                    Button("Reset Filters") { viewModel.filters = SearchFilters() }
+                }
+            }
             .transition(.opacity)
         case .recents:
             recentSearches
