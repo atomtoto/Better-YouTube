@@ -9,8 +9,9 @@ struct RootTabView: View {
     @EnvironmentObject private var notificationStore: NotificationStore
     // No player here: see `PlayerLayer`.
     /// Search's state, held here so links and Siri can run a search, and a search survives
-    /// switching sections on a Mac.
-    @StateObject private var search = SearchViewModel()
+    /// switching sections on a Mac. Held without being watched: nothing here shows it, and each
+    /// letter typed drew all this again.
+    @State private var search = SearchViewModel()
     @State private var showsOnboarding = false
     /// The screen's safe area — the camera's side and the home indicator's strip. The player,
     /// laid out over all of it in full screen, has no other way to know where they are.
@@ -252,11 +253,7 @@ private struct SearchStack: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
-    /// When the system last had a reason of its own to focus the field: Search opened, the phone
-    /// turned, the app come back to.
-    @State private var openedAt: ContinuousClock.Instant?
-    /// Whether the app was left in the middle of typing, which coming back goes on with.
-    @State private var leftWhileTyping = false
+    @State private var memory = FieldMemory()
     #endif
 
     var body: some View {
@@ -271,21 +268,33 @@ private struct SearchStack: View {
         // Rebuilt when its field moves between the bottom and the title: moved in place, the
         // field under the title was drawn without its capsule.
         .id(isFieldUnderTitle)
-        // The button that turns into the field focuses it each time, whatever there is to show:
-        // the keyboard came up over the results come back to, or brought by a link. It does it
-        // again when the phone is turned, even for the video open over all this, and when the app
-        // is come back to — more than once, at times. What the reader didn't ask for is undone.
-        .onAppear { expectFocus() }
-        .onChange(of: search.submissions) { expectFocus() }
-        .onChange(of: verticalSizeClass) { if !isFieldFocused { expectFocus() } }
+        // The button that turns into the field focuses it each time Search is put on the screen,
+        // whatever there is to show: the keyboard came up over the results come back to, or
+        // brought by a link, and over the video open over all this. What the reader didn't ask
+        // for is undone.
+        .background { ScreenWatcher { expectFocus() } }
+        .onChange(of: search.submissions) {
+            memory.leftWhileTyping = false
+            if !isFieldUnderTitle { memory.openedAt = .now }
+        }
         .onChange(of: scenePhase) { old, _ in
-            if old == .active { leftWhileTyping = isFieldFocused }
-            if !leftWhileTyping { expectFocus() }
+            if old == .active { memory.leftWhileTyping = isFieldFocused }
+        }
+        .task(id: scenePhase) {
+            guard scenePhase == .active, memory.leftWhileTyping else { return }
+            // Once the screen has been taken off and put back for the last time.
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, memory.leftWhileTyping else { return }
+            memory.leftWhileTyping = false
+            // A phone gives the field its focus back by itself, an iPad doesn't.
+            if search.path.isEmpty, AppRouter.shared.selectedTab == .search, !PlayerManager.shared.isExpanded {
+                isFieldFocused = true
+            }
         }
         .onChange(of: isFieldFocused) { _, isFocused in
             guard isFocused else { return }
             // From here on the field is the reader's, whatever comes to take it and give it back.
-            guard isFocusUnasked else { openedAt = nil; return }
+            guard isFocusUnasked else { memory.openedAt = nil; return }
             Task {
                 // Said again until it is heard: a field still on its way to the screen isn't
                 // listening yet.
@@ -299,16 +308,18 @@ private struct SearchStack: View {
     }
 
     #if os(iOS)
-    /// Notes that the system may be about to focus the field, if it is on the screen: a page
-    /// opened over Search has none.
+    /// Notes that the system is about to focus the field, if it is on the screen — a page opened
+    /// over Search has none — and the reader isn't in the middle of typing.
     private func expectFocus() {
-        if !isFieldUnderTitle, search.path.isEmpty { openedAt = .now }
+        if !isFieldUnderTitle, search.path.isEmpty, !isFieldFocused, !memory.leftWhileTyping {
+            memory.openedAt = .now
+        }
     }
 
     /// Whether the field was focused by the system, over something there is to look at. The
     /// reader's own way to it is a finger on the screen, just before.
     private var isFocusUnasked: Bool {
-        guard let openedAt, openedAt.duration(to: .now) < .seconds(4),
+        guard let openedAt = memory.openedAt, openedAt.duration(to: .now) < .seconds(3),
               !search.isReadyToType || PlayerManager.shared.isExpanded else { return false }
         guard let touch = PassiveTap.lastTouch, touch > openedAt else { return true }
         return touch.duration(to: .now) > .seconds(2)
@@ -328,6 +339,15 @@ private struct SearchStack: View {
 }
 
 #if os(iOS)
+/// What `SearchStack` remembers of its field. Kept where changing it draws nothing again: UIKit
+/// puts screens up while SwiftUI is drawing, when none of its state may change.
+private final class FieldMemory {
+    /// When Search was last put on the screen, or asked to search, until its field is the reader's.
+    var openedAt: ContinuousClock.Instant?
+    /// Whether the app was left in the middle of typing, which coming back goes on with.
+    var leftWhileTyping = false
+}
+
 /// The tab bar and the sections in it, in a view of its own so it is drawn again only when what
 /// it shows changes.
 ///
@@ -432,9 +452,31 @@ private struct AppTabs: View, Equatable {
 private final class TabBarTop {
     var y = CGFloat.infinity
 }
-#endif
 
-#if os(iOS)
+/// Hears each time UIKit puts a screen up.
+///
+/// SwiftUI's `onAppear` only tells of the first. When anything around the tab view changes — the
+/// app left or come back to, the phone turned, dark mode, the text size — SwiftUI hands UIKit its
+/// tabs again, and UIKit takes the open section off the screen and puts it back, without a word.
+private struct ScreenWatcher: UIViewControllerRepresentable {
+    let action: () -> Void
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.action = action
+    }
+
+    final class Controller: UIViewController {
+        var action: () -> Void = {}
+
+        override func viewWillAppear(_ animated: Bool) {
+            super.viewWillAppear(animated)
+            action()
+        }
+    }
+}
+
 /// A tap anywhere, heard without taking the touch from whatever it lands on.
 ///
 /// A SwiftUI tap gesture cancels the touches under it once it recognizes, and in a `List` or a
