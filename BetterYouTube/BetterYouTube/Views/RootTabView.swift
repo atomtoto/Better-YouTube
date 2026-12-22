@@ -458,21 +458,24 @@ private final class TabBarTop {
 /// SwiftUI's `onAppear` only tells of the first. When anything around the tab view changes — the
 /// app left or come back to, the phone turned, dark mode, the text size — SwiftUI hands UIKit its
 /// tabs again, and UIKit takes the open section off the screen and puts it back, without a word.
-private struct ScreenWatcher: UIViewControllerRepresentable {
+///
+/// A plain view, which only sees itself put in the window: with a view controller there, the tab
+/// bar didn't find Search's field when a link opened it, and left it under the title.
+private struct ScreenWatcher: UIViewRepresentable {
     let action: () -> Void
 
-    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func makeUIView(context: Context) -> Watcher { Watcher() }
 
-    func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.action = action
+    func updateUIView(_ view: Watcher, context: Context) {
+        view.action = action
     }
 
-    final class Controller: UIViewController {
+    final class Watcher: UIView {
         var action: () -> Void = {}
 
-        override func viewWillAppear(_ animated: Bool) {
-            super.viewWillAppear(animated)
-            action()
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { action() }
         }
     }
 }
