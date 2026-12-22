@@ -116,7 +116,7 @@ struct SettingsPaneView: View {
                     Toggle("Show Settings in Tab Bar", isOn: $showsSettingsTab)
                     Toggle("Search in Tab Bar", isOn: $searchInTabBar)
                 } footer: {
-                    Text("Search in Tab Bar makes Search a tab like the others, with its field under the title. Turned off, Search is a separate button at the end of the tab bar that turns into a field along the bottom.")
+                    Text("Search in Tab Bar makes Search a tab like the others, with its field under the title. Turned off, Search is a separate button at the end of the tab bar that, on iPhone, turns into a field along the bottom.")
                 }
                 #endif
                 FeedbackSection()

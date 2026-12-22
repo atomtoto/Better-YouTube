@@ -260,8 +260,9 @@ extension SearchFieldPlacement {
         #endif
     }
 
-    /// Where it goes when Search is an ordinary tab in the bar instead: always on screen under
-    /// the navigation bar's title on a phone, and in the toolbar on a Mac all the same.
+    /// Where it goes when Search is an ordinary tab in the bar instead, or when the tabs run along
+    /// the top, as on an iPad: always on screen under the navigation bar's title, and in the
+    /// toolbar on a Mac all the same.
     static var underTitle: SearchFieldPlacement {
         #if os(iOS)
         .navigationBarDrawer(displayMode: .always)

@@ -7873,18 +7873,18 @@
         }
       }
     },
-    "Search in Tab Bar makes Search a tab like the others, with its field under the title. Turned off, Search is a separate button at the end of the tab bar that turns into a field along the bottom." : {
+    "Search in Tab Bar makes Search a tab like the others, with its field under the title. Turned off, Search is a separate button at the end of the tab bar that, on iPhone, turns into a field along the bottom." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recherche dans la barre d’onglets fait de Recherche un onglet comme les autres, avec son champ sous le titre. Désactivé, Recherche est un bouton séparé au bout de la barre d’onglets, qui devient un champ en bas de l’écran."
+            "value" : "Recherche dans la barre d’onglets fait de Recherche un onglet comme les autres, avec son champ sous le titre. Désactivé, Recherche est un bouton séparé au bout de la barre d’onglets, qui devient sur iPhone un champ en bas de l’écran."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Buscar en la barra de pestañas convierte Buscar en una pestaña como las demás, con su campo bajo el título. Desactivado, Buscar es un botón aparte al final de la barra de pestañas que se convierte en un campo en la parte inferior."
+            "value" : "Buscar en la barra de pestañas convierte Buscar en una pestaña como las demás, con su campo bajo el título. Desactivado, Buscar es un botón aparte al final de la barra de pestañas que, en el iPhone, se convierte en un campo en la parte inferior."
           }
         }
       }

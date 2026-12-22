@@ -5,7 +5,8 @@ enum SettingsTabPreference {
 }
 
 /// Whether Search is an ordinary tab inside the tab bar, with its field under the title, rather
-/// than the separate button at the end of the bar that turns into a field along the bottom.
+/// than the separate button at the end of the bar that, on a phone, turns into a field along the
+/// bottom.
 enum SearchTabPreference {
     static let storageKey = Preferences.Key.searchTab.rawValue
 }
