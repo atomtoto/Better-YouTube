@@ -695,6 +695,8 @@ final class YouTubeFeedReader {
     })()
     """
 
+    /// Looks for the menu's own words, in the languages the app speaks: the page is the one the
+    /// feed was read from, in the reader's language.
     private static let notInterestedScript = #"""
     const wanted = String(videoID);
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -719,7 +721,7 @@ final class YouTubeFeedReader {
     const menuButton = menu?.querySelector('button,[role="button"]')
         || menu?.querySelector('yt-icon-button,yt-button-shape')
         || Array.from(card.querySelectorAll('button,[role="button"]')).find(node =>
-            /more|action|plus|options|menu/i.test(node.getAttribute('aria-label') || node.getAttribute('title') || '')
+            /more|action|plus(?! tard)|options|menu|más(?! tarde)|acciones|opciones|menú/i.test(node.getAttribute('aria-label') || node.getAttribute('title') || '')
         );
     if (!menuButton) throw new Error('YouTube changed its recommendation menu. Update the app and retry.');
     menuButton.click();
@@ -729,7 +731,7 @@ final class YouTubeFeedReader {
         item = Array.from(document.querySelectorAll('ytd-menu-service-item-renderer,ytm-menu-service-item-renderer,ytm-menu-item,tp-yt-paper-item,[role="menuitem"]'))
             .find(node => {
                 const label = (node.getAttribute('aria-label') || node.textContent || '').trim().toLowerCase();
-                return node.getClientRects().length && /\bnot interested\b|pas intéressé/i.test(label);
+                return node.getClientRects().length && /\bnot interested\b|pas intéressé|no me interesa/i.test(label);
             });
         if (item) break;
         await sleep(150);
