@@ -325,6 +325,10 @@ private struct SearchStack: View {
 /// put back as its results came in, and raised its keyboard over them. The open section, which is
 /// all the tabs need of it, is handed over instead.
 ///
+/// The unread count waits while Search is open, for the same reason. It changes by itself, as
+/// videos come in, and the keyboard rose over the results, or went away under the fingers on an
+/// iPad.
+///
 /// Compared by hand: SwiftUI's own comparison finds every new copy different, by the box
 /// `tabBarTop` starts with. What it watches itself — the two settings — still draws it again when
 /// they change.
@@ -341,7 +345,8 @@ private struct AppTabs: View, Equatable {
     @State private var tabBarTop = TabBarTop()
 
     nonisolated static func == (lhs: AppTabs, rhs: AppTabs) -> Bool {
-        lhs.search === rhs.search && lhs.unreadCount == rhs.unreadCount && lhs.openTab == rhs.openTab
+        lhs.search === rhs.search && lhs.openTab == rhs.openTab
+            && (lhs.unreadCount == rhs.unreadCount || rhs.openTab == .search)
     }
 
     /// Straight to the router and back, for a tab to be open as soon as it is tapped.
