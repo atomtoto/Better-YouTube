@@ -125,8 +125,33 @@ struct SearchTests {
 
         #expect(search.results.isEmpty)
         #expect(!search.hasSearched)
-        #expect(search.isUntouched)
+        #expect(search.isReadyToType)
         #expect(recents.terms.isEmpty)
+    }
+
+    @Test("the keyboard is for what is still to be asked for: not for results, nor a link once opened")
+    func readyToType() async throws {
+        answerSearches { _ in Fixture.search(videos: ["v1"], channels: [], next: nil) }
+        stub.respond(to: "channels") { _ in Fixture.channels(["UC7"]) }
+        #expect(search.isReadyToType)
+        search.typed("@NAS")
+        #expect(search.isReadyToType)
+
+        search.typed("@NASA")
+        search.submitOrOpen("@NASA")
+        #expect(!search.isReadyToType)
+        try await opened()
+        #expect(!search.isReadyToType)
+        search.typed("nasa")
+        #expect(search.isReadyToType)
+
+        search.submitOrOpen("nasa")
+        #expect(!search.isReadyToType)
+        try await finished()
+        search.typed("nasa moon")
+        #expect(!search.isReadyToType)
+        search.typed("")
+        #expect(search.isReadyToType)
     }
 
     @Test("starting over leaves nothing of the last library's search, and asks for nothing")
@@ -143,7 +168,7 @@ struct SearchTests {
         #expect(search.results.isEmpty)
         #expect(search.filters.isDefault)
         #expect(search.path.isEmpty)
-        #expect(search.isUntouched)
+        #expect(search.isReadyToType)
         #expect(!search.isSearching)
         try await Task.sleep(for: .milliseconds(50))
         #expect(asked("search").count == 2)

@@ -226,9 +226,6 @@ private struct SectionScreen: View {
     let tab: AppRouter.Tab
     let search: SearchViewModel
     @EnvironmentObject private var router: AppRouter
-    #if os(iOS)
-    @AppStorage(SearchTabPreference.storageKey) private var searchInTabBar = false
-    #endif
 
     var body: some View {
         switch tab {
@@ -236,11 +233,6 @@ private struct SectionScreen: View {
             NavigationStack(path: $router.homePath) { HomeView() }
         case .search:
             SearchStack(search: search)
-                #if os(iOS)
-                // Rebuilt when its field moves between the bottom and the title: moved in place,
-                // the field under the title was drawn without its capsule.
-                .id(searchInTabBar)
-                #endif
         case .library:
             NavigationStack { LibraryView() }
         case .settings:
@@ -254,9 +246,48 @@ private struct SectionScreen: View {
 /// changes all through a search: only this is drawn again then, and not the tab view around it.
 private struct SearchStack: View {
     @ObservedObject var search: SearchViewModel
+    @FocusState private var isFieldFocused: Bool
+    #if os(iOS)
+    @AppStorage(SearchTabPreference.storageKey) private var searchInTabBar = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// When Search was opened, until its field has had the focus that comes with that.
+    @State private var openedAt: ContinuousClock.Instant?
+    #endif
 
     var body: some View {
-        NavigationStack(path: $search.path) { SearchView(viewModel: search) }
+        NavigationStack(path: $search.path) {
+            SearchView(
+                viewModel: search,
+                isFieldFocused: $isFieldFocused,
+                fieldPlacement: isFieldUnderTitle ? .underTitle : .searchTab
+            )
+        }
+        #if os(iOS)
+        // Rebuilt when its field moves between the bottom and the title: moved in place, the
+        // field under the title was drawn without its capsule.
+        .id(isFieldUnderTitle)
+        // The button that turns into the field focuses it each time, whatever there is to show:
+        // the keyboard came up over the results come back to, or brought by a link. Only that
+        // first focus is undone. Any after it is the reader's.
+        .onAppear { if !isFieldUnderTitle { openedAt = .now } }
+        .onChange(of: isFieldFocused) { _, isFocused in
+            guard isFocused, let openedAt else { return }
+            self.openedAt = nil
+            if openedAt.duration(to: .now) < .seconds(2), !search.isReadyToType { isFieldFocused = false }
+        }
+        #endif
+    }
+
+    /// Along the bottom when Search is a button of its own there, which turns into the field.
+    /// Under the title when it is a tab like the others, and when the tabs run along the top, as
+    /// on an iPad: the system folds the field into one more button there, and typing waits for it.
+    private var isFieldUnderTitle: Bool {
+        #if os(iOS)
+        searchInTabBar || (horizontalSizeClass == .regular && verticalSizeClass == .regular)
+        #else
+        false
+        #endif
     }
 }
 

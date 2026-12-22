@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Search, in the system's own search field: along the bottom on a phone, where the search tab
-/// turns into it, and in the window's toolbar on a Mac. Opening the tab raises the keyboard and
-/// shows recent searches — nothing is fetched until you ask.
+/// turns into it, under the title on an iPad, and in the window's toolbar on a Mac. Opening the tab
+/// raises the keyboard and shows recent searches — nothing is fetched until you ask.
 ///
 /// The field takes the whole screen here, as one view rather than a group of them: put on a
 /// group, the field is put on each of its branches — the recent searches, the spinner, the
@@ -10,22 +10,25 @@ import SwiftUI
 struct SearchView: View {
     /// Owned by the root view, which runs searches from links and Siri.
     @ObservedObject var viewModel: SearchViewModel
-    @FocusState private var isFieldFocused: Bool
-    #if os(iOS)
-    @AppStorage(SearchTabPreference.storageKey) private var searchInTabBar = false
-    #endif
+    let isFieldFocused: FocusState<Bool>.Binding
+    /// Where the field goes, which depends on the tabs around it. See `SearchStack`.
+    var fieldPlacement: SearchFieldPlacement = .searchTab
 
     var body: some View {
-        SearchScreen(viewModel: viewModel, isFieldFocused: $isFieldFocused)
+        SearchScreen(viewModel: viewModel, isFieldFocused: isFieldFocused)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.appBackground)
             .navigationTitle("Search")
+            .inlineNavigationBar()
             .searchField(viewModel, placement: fieldPlacement)
-            .searchFocused($isFieldFocused)
+            // The system takes the navigation bar away while the field is in use, which is all the
+            // time here: the filters went with it, and on an iPad so did the tabs.
+            .searchPresentationToolbarBehavior(.avoidHidingContent)
+            .searchFocused(isFieldFocused)
             // A search on its way — submitted, a suggestion or a recent search tapped, a filter
             // changed — puts the keyboard away, so the results it brings are not hidden behind it.
             // So does a link being opened.
-            .onChange(of: viewModel.submissions) { isFieldFocused = false }
+            .onChange(of: viewModel.submissions) { isFieldFocused.wrappedValue = false }
             // A channel from the results comes with its title, and one from a pasted link without:
             // the page loads the rest rather than showing an empty header.
             .navigationDestination(for: Channel.self) { channel in
@@ -47,18 +50,8 @@ struct SearchView: View {
                 // Ready to type on arrival — unless there is a search to show: results to come back
                 // to, or one already on its way from Siri, Shortcuts or a link, which the keyboard
                 // and its suggestions would only cover.
-                if viewModel.isUntouched { isFieldFocused = true }
+                if viewModel.isReadyToType { isFieldFocused.wrappedValue = true }
             }
-    }
-
-    /// Along the bottom when Search is its own button, under the title when it is a tab in the
-    /// bar like the others.
-    private var fieldPlacement: SearchFieldPlacement {
-        #if os(iOS)
-        searchInTabBar ? .underTitle : .searchTab
-        #else
-        .searchTab
-        #endif
     }
 
     // MARK: Filters
@@ -388,7 +381,8 @@ private struct SearchField: ViewModifier {
 }
 
 #Preview {
-    NavigationStack { SearchView(viewModel: SearchViewModel()) }
+    @Previewable @FocusState var isFieldFocused: Bool
+    NavigationStack { SearchView(viewModel: SearchViewModel(), isFieldFocused: $isFieldFocused) }
         .environmentObject(LibraryStore.shared)
         .environmentObject(WatchLaterStore.shared)
         .environmentObject(RecentSearchStore.shared)

@@ -55,8 +55,8 @@ final class SearchViewModel: ObservableObject {
     /// What YouTube suggests for the text in the field, fetched as you type. Empty when that is
     /// turned off, or when the field holds a link.
     @Published private(set) var remoteSuggestions: [String] = []
-    /// The text of the search last run, while the field still holds it. Suggestions step aside
-    /// for its results until the text is edited again.
+    /// The text last searched for or opened, while the field still holds it. Suggestions step
+    /// aside for its results until the text is edited again.
     @Published private(set) var submittedQuery: String?
 
     /// Whether the field asks YouTube for suggestions as you type. On by default; Settings →
@@ -124,8 +124,9 @@ final class SearchViewModel: ObservableObject {
     /// hundred searches, so the screen asks for one with a button rather than as you scroll.
     var canLoadMore: Bool { nextPageToken != nil }
 
-    /// Nothing asked for yet, and nothing in the field.
-    var isUntouched: Bool { query.isEmpty && current == nil && !isOpeningLink }
+    /// Whether typing is what comes next: there is no search on screen or on its way, and what the
+    /// field holds, if anything, hasn't been asked for.
+    var isReadyToType: Bool { current == nil && !isOpeningLink && submittedQuery == nil }
 
     /// The query as a YouTube link, if it is one — which Search opens rather than searches for.
     func link(for text: String) -> YouTubeLink? { YouTubeLink(string: text) }
@@ -152,6 +153,7 @@ final class SearchViewModel: ObservableObject {
     func submitOrOpen(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if let link = link(for: trimmed) {
+            setSubmittedQuery(trimmed)
             open(link)
         } else if !trimmed.isEmpty {
             run(trimmed)
