@@ -1117,6 +1117,8 @@ final class PlayerManager: ObservableObject {
         withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
             isExpanded = true
             isBarCompact = false
+            // Docked with the phone on its side, where open means full screen.
+            if isLandscape, !usesNativeCarPlayPlayback { isFullScreen = true }
         }
     }
 
@@ -1859,8 +1861,24 @@ final class PlayerManager: ObservableObject {
     func collapse() {
         withAnimation(.spring(response: 0.34, dampingFraction: 0.9)) {
             isExpanded = false
+            leaveFullScreen()
             matchBarToTabBar()
         }
+    }
+
+    /// There is no docking in full screen, so the video comes out of it first. No gesture asks for
+    /// both, but a menu command can, and so can a search or a link from outside the app — even
+    /// with the phone on its side, which finds the player still docked when it is turned back.
+    private func leaveFullScreen() {
+        guard isFullScreen || isSystemFullScreen || wantsSystemFullScreen else { return }
+        isFullScreen = false
+        wasExpandedBeforeFullScreen = false
+        exitSystemFullScreen()
+        #if os(iOS)
+        local.setFullScreen(false)
+        #else
+        setWindowFullScreen(false)
+        #endif
     }
 
     /// Docking the player lands it at the tab bar's size: shrunk to its pill if the tab bar was

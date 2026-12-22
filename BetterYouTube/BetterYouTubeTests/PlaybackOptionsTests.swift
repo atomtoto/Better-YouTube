@@ -105,6 +105,28 @@ struct PlaybackOptionsTests {
         #endif
     }
 
+    @Test("Docking a full-screen video takes it out of full screen, and turning the phone back leaves it docked")
+    func dockingLeavesFullScreen() {
+        let player = PlayerManager(resolveAudio: { _ in throw CancellationError() }, downloadedMediaURL: { _ in nil })
+        defer { player.close() }
+        player.setLandscape(true)
+        player.play(Video(id: "full-screen-test", title: "Video", channelId: "channel", channelTitle: "Channel",
+                          description: "", thumbnailURL: nil, publishedAt: nil))
+        #expect(player.isFullScreen)
+
+        player.collapse()
+        #expect(!player.isExpanded)
+        #expect(!player.isFullScreen)
+
+        // Open again, it has the screen to itself, as any video does on a phone on its side.
+        player.expand()
+        #expect(player.isFullScreen)
+
+        player.collapse()
+        player.setLandscape(false)
+        #expect(!player.isExpanded)
+    }
+
     @Test("A player this platform doesn't have falls back to the app's")
     func unavailableControls() {
         let key = PlayerControlsPreference.storageKey
