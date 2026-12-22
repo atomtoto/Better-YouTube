@@ -378,6 +378,12 @@ private struct SearchField: ViewModifier {
                     // suggestions are drawn — a tinted list reads as a list of links.
                     Label {
                         Text(suggestion.text)
+                            #if os(macOS)
+                            // Cut at the end of its line, as in any menu. Free to wrap, a title
+                            // about as long as the line kept the list growing and shrinking until
+                            // AppKit gave up, and the app quit.
+                            .lineLimit(1)
+                            #endif
                     } icon: {
                         Image(systemName: suggestion.isRecent ? "clock.arrow.circlepath" : "magnifyingglass")
                             .foregroundStyle(.secondary)
