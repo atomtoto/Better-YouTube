@@ -150,4 +150,10 @@ The desired result is not merely an interface that visually resembles iOS. It sh
 
 For this project, follow this hierarchy by default: **native SwiftUI → native composition → custom only when necessary.** You can ask the user when you think custom components would be better.
 
+# Visuals Use SF Pro
+
+In **every** visual made for this app (App Store header and search results images, captioned screenshots, social previews, promotional images, website or README graphics), set all text in **SF Pro** or one of its variants: SF Pro Display, Text or Rounded, SF Compact, SF Mono.
+
+Never use another typeface, not even for a headline, a formula or a label. Real screenshots are the only exception: keep the text exactly as the app renders it.
+
 <!-- END SHARED -->
