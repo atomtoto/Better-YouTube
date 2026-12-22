@@ -23,7 +23,7 @@ struct DownloadsView: View {
                     if !store.readyRecords.isEmpty {
                         readySection
                     }
-                    if !store.activeRecords.isEmpty {
+                    if !store.pendingRecords.isEmpty {
                         pendingSection
                     }
                     storageSection
@@ -96,7 +96,7 @@ struct DownloadsView: View {
 
     private var pendingSection: some View {
         Section("Downloading") {
-            ForEach(store.activeRecords) { record in
+            ForEach(store.pendingRecords) { record in
                 DownloadProgressRow(record: record)
             }
         }

@@ -57,12 +57,11 @@ enum AppReset {
         // stop its transfers before the folder is removed, or a background task iOS is still
         // running writes the file straight back after the delete.
         DownloadManager.shared.removeAll()
-        DownloadSettings.shared.backend = .local
-        DownloadSettings.shared.endpoint = ""
-        DownloadSettings.shared.token = ""
+        DownloadSettings.shared.restoreDefaults()
 
         LibraryStore.shared.eraseLocalCopy()
         NotificationStore.shared.eraseEverything()
+        StoredFile.eraseSetAside(in: Platform.dataFolder)
         RecentSearchStore.shared.clear()
         QuotaTracker.shared.reset()
         APIKeyStore.shared.apiKey = ""

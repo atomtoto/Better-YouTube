@@ -52,7 +52,14 @@ struct NotificationsView: View {
                                 }
                                 
                             }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            // Actions of its own take the place of the Delete a list gives its
+                            // rows, so it is one of them.
+                            .swipeActions(edge: .trailing) {
+                                Button(role: .destructive) {
+                                    delete(item)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
                                 Button {
                                     Task {
                                         await watchLater.add(item.video)
@@ -64,10 +71,6 @@ struct NotificationsView: View {
                                 .tint(.indigo)
                                 .disabled(watchLater.pendingVideoIDs.contains(item.videoId))
                             }
-                        }
-                        .onDelete {
-                            store.remove(at: $0)
-                            Task { await notifications.updateBadge() }
                         }
                     }
                     .listStyle(.plain)
@@ -146,6 +149,12 @@ struct NotificationsView: View {
             return String(localized: "Sign in with Google to get notified when the channels you follow upload.")
         }
         return String(localized: "You'll see new uploads from the channels you follow here.")
+    }
+
+    private func delete(_ item: NotificationItem) {
+        guard let index = store.items.firstIndex(where: { $0.id == item.id }) else { return }
+        store.remove(at: IndexSet(integer: index))
+        Task { await notifications.updateBadge() }
     }
 
     private func refresh() async {

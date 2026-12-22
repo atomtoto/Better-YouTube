@@ -227,7 +227,9 @@ final class DownloadStore: ObservableObject {
     }
 
     var readyRecords: [DownloadRecord] { records.filter(\.isReady) }
-    var activeRecords: [DownloadRecord] { records.filter { $0.state.isActive || $0.state == .paused } }
+    /// Everything that isn't here yet: on its way, paused, or stopped by an error — which is the
+    /// one that most needs a row, since it is where trying again is offered.
+    var pendingRecords: [DownloadRecord] { records.filter { !$0.isReady } }
 
     /// Downloaded videos as plain videos, for the player's queue and the Downloads list.
     var downloadedVideos: [Video] { readyRecords.map(\.video) }
@@ -349,8 +351,7 @@ final class DownloadStore: ObservableObject {
     // MARK: - Persistence
 
     private func load() {
-        guard let data = try? Data(contentsOf: manifestURL),
-              let stored = try? JSONDecoder().decode([DownloadRecord].self, from: data) else { return }
+        guard let stored = StoredFile.read([DownloadRecord].self, from: manifestURL) else { return }
         records = stored
     }
 

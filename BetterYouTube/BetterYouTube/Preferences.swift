@@ -47,6 +47,11 @@ enum Preferences {
         case playlistVideosSortOrder = "playlist_videos_sort_order"
         case searchYouTubeSuggestions = "search_youtube_suggestions"
 
+        // Downloads. The service's address and its token are credentials — see `DownloadSettings`.
+        case downloadQuality = "download_quality"
+        case downloadWifiOnly = "download_wifi_only"
+        case downloadStorageLimit = "download_storage_limit_gb"
+
         // Notifications.
         case autoImportYouTubeNotifications = "auto_import_youtube_notifications"
 

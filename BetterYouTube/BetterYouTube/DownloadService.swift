@@ -51,9 +51,12 @@ final class DownloadSettings: ObservableObject {
 
     private static let endpointKey = "download_endpoint"
     private static let backendKey = "download_backend"
-    private static let qualityKey = "download_quality"
-    private static let wifiOnlyKey = "download_wifi_only"
-    private static let storageLimitKey = "download_storage_limit_gb"
+    private static let qualityKey = Preferences.Key.downloadQuality.rawValue
+    private static let wifiOnlyKey = Preferences.Key.downloadWifiOnly.rawValue
+    private static let storageLimitKey = Preferences.Key.downloadStorageLimit.rawValue
+
+    private static let defaultQuality = DownloadQuality.medium
+    private static let defaultStorageLimitGB = 8
 
     private init() {
         let defaults = UserDefaults.standard
@@ -62,9 +65,20 @@ final class DownloadSettings: ObservableObject {
         backend = .restored(saved: defaults.string(forKey: Self.backendKey), endpoint: savedEndpoint)
         token = Self.loadToken()
         quality = defaults.string(forKey: Self.qualityKey)
-            .flatMap(DownloadQuality.init(rawValue:)) ?? .medium
+            .flatMap(DownloadQuality.init(rawValue:)) ?? Self.defaultQuality
         wifiOnly = defaults.object(forKey: Self.wifiOnlyKey) as? Bool ?? true
-        storageLimitGB = defaults.object(forKey: Self.storageLimitKey) as? Int ?? 8
+        storageLimitGB = defaults.object(forKey: Self.storageLimitKey) as? Int ?? Self.defaultStorageLimitGB
+    }
+
+    /// Back to how a new install has it, for *Reset App*. Erasing the defaults isn't enough: the
+    /// running app holds these too, and would go on downloading by the old ones.
+    func restoreDefaults() {
+        backend = .local
+        endpoint = ""
+        token = ""
+        quality = Self.defaultQuality
+        wifiOnly = true
+        storageLimitGB = Self.defaultStorageLimitGB
     }
 
     // MARK: - The token
