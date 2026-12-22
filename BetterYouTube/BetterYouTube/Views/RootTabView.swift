@@ -311,9 +311,8 @@ private struct SearchStack: View {
     /// Notes that the system is about to focus the field, if it is on the screen — a page opened
     /// over Search has none — and the reader isn't in the middle of typing.
     private func expectFocus() {
-        if !isFieldUnderTitle, search.path.isEmpty, !isFieldFocused, !memory.leftWhileTyping {
-            memory.openedAt = .now
-        }
+        guard !isFieldUnderTitle, search.path.isEmpty, !memory.leftWhileTyping else { return }
+        if !isFieldFocused || isFocusUnasked { memory.openedAt = .now }
     }
 
     /// Whether the field was focused by the system, over something there is to look at. The
