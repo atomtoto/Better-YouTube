@@ -27,7 +27,7 @@ struct RootTabView: View {
                 #if os(macOS)
                 sidebarSections
                 #else
-                AppTabs(search: search, unreadCount: notificationStore.unreadCount)
+                AppTabs(search: search, unreadCount: notificationStore.unreadCount, openTab: router.selectedTab)
                     .equatable()
                 #endif
             }
@@ -300,16 +300,20 @@ private struct SearchStack: View {
 /// player changed, several times a second while the docked bar follows the tab bar — that
 /// cancelled a scroll under the finger the moment the tab bar minimized; and in Search, whose tab
 /// bar sits minimized, putting the section back grew the tab bar, the docked bar grew with it,
-/// and the two never settled. A reference and a count, which is all this takes, compare equal
-/// across the root's redraws, so SwiftUI leaves it alone. Nothing here watches the player.
+/// and the two never settled. What this takes compares equal across the root's redraws, so SwiftUI
+/// leaves it alone. Nothing here watches the player.
+///
+/// Nor the router, which every search and link asked for from outside goes through: Search was
+/// put back as its results came in, and raised its keyboard over them. The open section, which is
+/// all the tabs need of it, is handed over instead.
 ///
 /// Compared by hand: SwiftUI's own comparison finds every new copy different, by the box
-/// `tabBarTop` starts with. What it watches itself — the router, the two settings — still draws
-/// it again when they change.
+/// `tabBarTop` starts with. What it watches itself — the two settings — still draws it again when
+/// they change.
 private struct AppTabs: View, Equatable {
     let search: SearchViewModel
     let unreadCount: Int
-    @EnvironmentObject private var router: AppRouter
+    let openTab: AppRouter.Tab
     @AppStorage(SettingsTabPreference.storageKey) private var showsSettingsTab = false
     @AppStorage(SearchTabPreference.storageKey) private var searchInTabBar = false
     /// Where the tab bar's row starts, in window coordinates. A tab's content is the one place
@@ -319,11 +323,16 @@ private struct AppTabs: View, Equatable {
     @State private var tabBarTop = TabBarTop()
 
     nonisolated static func == (lhs: AppTabs, rhs: AppTabs) -> Bool {
-        lhs.search === rhs.search && lhs.unreadCount == rhs.unreadCount
+        lhs.search === rhs.search && lhs.unreadCount == rhs.unreadCount && lhs.openTab == rhs.openTab
+    }
+
+    /// Straight to the router and back, for a tab to be open as soon as it is tapped.
+    private var selection: Binding<AppRouter.Tab> {
+        Binding(get: { AppRouter.shared.selectedTab }, set: { AppRouter.shared.selectedTab = $0 })
     }
 
     var body: some View {
-        TabView(selection: $router.selectedTab) {
+        TabView(selection: selection) {
             Tab("Home", systemImage: "play.circle.fill", value: AppRouter.Tab.home) {
                 tab(.home)
             }

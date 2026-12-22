@@ -28,19 +28,13 @@ final class AppRouter: ObservableObject {
 
     private init() {}
 
-    /// Opens a section, unless it is the one open. Told of it again, the tab view takes it off the
-    /// screen and puts it back, and Search raises its keyboard for that.
-    private func select(_ tab: Tab) {
-        if selectedTab != tab { selectedTab = tab }
-    }
-
     func open(videoId: String) {
-        select(.home)
+        selectedTab = .home
         pendingVideoId = videoId
     }
 
     func push(_ video: Video) {
-        select(.home)
+        selectedTab = .home
         homePath.append(video)
     }
 
@@ -51,7 +45,7 @@ final class AppRouter: ObservableObject {
         // betteryoutube://demo — straight into the demo, for a tester or App Review to be handed.
         if url.scheme?.lowercased() == YouTubeLink.appScheme, url.host()?.lowercased() == "demo" {
             DemoMode.shared.enter()
-            select(.home)
+            selectedTab = .home
             return true
         }
         if url.scheme?.lowercased() == YouTubeLink.appScheme, url.host()?.lowercased() == "search",
@@ -74,7 +68,7 @@ final class AppRouter: ObservableObject {
     /// Opens Search on these words and runs it, out from under the player if it is open.
     func search(_ term: String) {
         PlayerManager.shared.collapse()
-        select(.search)
+        selectedTab = .search
         pendingSearch = term
     }
 
@@ -103,7 +97,7 @@ final class AppRouter: ObservableObject {
     /// Pushes a page onto Home, out from under the player if it is open.
     private func show<Destination: Hashable>(_ destination: Destination) {
         PlayerManager.shared.collapse()
-        select(.home)
+        selectedTab = .home
         homePath.append(destination)
     }
 }
