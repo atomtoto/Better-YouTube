@@ -251,9 +251,12 @@ private struct SearchStack: View {
     @AppStorage(SearchTabPreference.storageKey) private var searchInTabBar = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    /// When Search was opened, or the phone turned, until its field has had the focus that comes
-    /// with that.
+    @Environment(\.scenePhase) private var scenePhase
+    /// When the system last had a reason of its own to focus the field: Search opened, the phone
+    /// turned, the app come back to.
     @State private var openedAt: ContinuousClock.Instant?
+    /// Whether the app was left in the middle of typing, which coming back goes on with.
+    @State private var leftWhileTyping = false
     #endif
 
     var body: some View {
@@ -270,30 +273,45 @@ private struct SearchStack: View {
         .id(isFieldUnderTitle)
         // The button that turns into the field focuses it each time, whatever there is to show:
         // the keyboard came up over the results come back to, or brought by a link. It does it
-        // again when the phone is turned, even for the video open over all this. Only that first
-        // focus is undone. Any after it is the reader's.
+        // again when the phone is turned, even for the video open over all this, and when the app
+        // is come back to — more than once, at times. What the reader didn't ask for is undone.
         .onAppear { expectFocus() }
+        .onChange(of: search.submissions) { expectFocus() }
         .onChange(of: verticalSizeClass) { if !isFieldFocused { expectFocus() } }
+        .onChange(of: scenePhase) { old, _ in
+            if old == .active { leftWhileTyping = isFieldFocused }
+            if !leftWhileTyping { expectFocus() }
+        }
         .onChange(of: isFieldFocused) { _, isFocused in
-            guard isFocused, let openedAt else { return }
-            self.openedAt = nil
-            guard openedAt.duration(to: .now) < .seconds(4),
-                  !search.isReadyToType || PlayerManager.shared.isExpanded else { return }
-            isFieldFocused = false
-            // Still on its way the first time Search opens, the field doesn't hear that.
+            guard isFocused else { return }
+            // From here on the field is the reader's, whatever comes to take it and give it back.
+            guard isFocusUnasked else { openedAt = nil; return }
             Task {
-                try? await Task.sleep(for: .milliseconds(350))
-                isFieldFocused = false
+                // Said again until it is heard: a field still on its way to the screen isn't
+                // listening yet.
+                while isFieldFocused, isFocusUnasked {
+                    isFieldFocused = false
+                    try? await Task.sleep(for: .milliseconds(350))
+                }
             }
         }
         #endif
     }
 
     #if os(iOS)
-    /// Notes that the field is about to be focused, if it is on the screen: a page opened over
-    /// Search has none.
+    /// Notes that the system may be about to focus the field, if it is on the screen: a page
+    /// opened over Search has none.
     private func expectFocus() {
         if !isFieldUnderTitle, search.path.isEmpty { openedAt = .now }
+    }
+
+    /// Whether the field was focused by the system, over something there is to look at. The
+    /// reader's own way to it is a finger on the screen, just before.
+    private var isFocusUnasked: Bool {
+        guard let openedAt, openedAt.duration(to: .now) < .seconds(4),
+              !search.isReadyToType || PlayerManager.shared.isExpanded else { return false }
+        guard let touch = PassiveTap.lastTouch, touch > openedAt else { return true }
+        return touch.duration(to: .now) > .seconds(2)
     }
     #endif
 
@@ -424,6 +442,9 @@ private final class TabBarTop {
 /// Library or Settings could be opened, nor long-pressed. A UIKit recognizer can be told to
 /// leave the touch alone, and to recognize alongside every other gesture.
 private struct PassiveTap: UIGestureRecognizerRepresentable {
+    /// When a finger last came down on the tabs, whatever it was on.
+    @MainActor static var lastTouch: ContinuousClock.Instant?
+
     /// Where the tap landed, in the window's coordinates.
     let action: (CGPoint) -> Void
 
@@ -445,6 +466,11 @@ private struct PassiveTap: UIGestureRecognizerRepresentable {
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            PassiveTap.lastTouch = .now
+            return true
+        }
+
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
