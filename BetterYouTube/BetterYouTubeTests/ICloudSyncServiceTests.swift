@@ -1,4 +1,5 @@
 import CloudKit
+import Combine
 import Foundation
 import Testing
 @testable import BetterYouTube
@@ -389,20 +390,20 @@ struct ICloudSyncServiceTests {
         let now = Date()
         first.playbackPositions.record(videoID: "video", seconds: 120, duration: 600, now: now)
         let original = try #require(first.cache().entries["playback.video"])
-        secondService.mergeServerRecord(try ICloudSyncService.record(for: original))
+        secondService.mergeServerRecords([try ICloudSyncService.record(for: original)])
         #expect(second.playbackPositions.position(for: "video")?.seconds == 120)
         #expect(try !second.cache().dirty.contains("playback.video"))
 
         second.playbackPositions.record(videoID: "video", seconds: 20, duration: 600, now: now.addingTimeInterval(5))
         second.playbackPositions.flush()
         let backward = try #require(second.cache().entries["playback.video"])
-        firstService.mergeServerRecord(try ICloudSyncService.record(for: backward))
+        firstService.mergeServerRecords([try ICloudSyncService.record(for: backward)])
         #expect(first.playbackPositions.position(for: "video")?.seconds == 20)
 
         first.playbackPositions.markFinished(videoID: "video")
         let finished = try #require(first.cache().entries["playback.video"])
-        secondService.mergeServerRecord(try ICloudSyncService.record(for: finished))
-        firstService.mergeServerRecord(try ICloudSyncService.record(for: original))
+        secondService.mergeServerRecords([try ICloudSyncService.record(for: finished)])
+        firstService.mergeServerRecords([try ICloudSyncService.record(for: original)])
         #expect(first.playbackPositions.position(for: "video") == nil)
         #expect(second.playbackPositions.position(for: "video") == nil)
         #expect(PlaybackPositionStore(fileURL: second.positionsURL).syncEntries["playback.video"] == finished)
@@ -420,10 +421,65 @@ struct ICloudSyncServiceTests {
         #expect(try fixture.cache().entries["playback.video"]?.position?.seconds == 10)
         let fetched = CloudSyncEntry(key: "playback.video", modifiedAt: now.addingTimeInterval(1),
                                      changeID: "remote", position: PlaybackPosition(seconds: 15, duration: 600))
-        service.mergeServerRecord(try ICloudSyncService.record(for: fetched))
+        service.mergeServerRecords([try ICloudSyncService.record(for: fetched)])
         #expect(fixture.playbackPositions.position(for: "video")?.seconds == 20)
         #expect(try fixture.cache().entries["playback.video"]?.position?.seconds == 20)
         #expect(try fixture.cache().dirty.contains("playback.video"))
+    }
+
+    @Test("Everything a first sync brings lands together, and a newer local change still wins")
+    func mergesWholeBatch() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let service = fixture.service()
+        fixture.library.toggleFavorite(video("mine"))
+        let mine = try #require(fixture.cache().entries["favorite.mine"])
+        var saves = 0
+        let observation = fixture.library.objectWillChange.sink { _ in saves += 1 }
+        defer { observation.cancel() }
+
+        let older = CloudSyncEntry(key: mine.key, modifiedAt: mine.modifiedAt.addingTimeInterval(-60),
+                                   changeID: "remote", video: nil, value: nil)
+        let incoming = (0..<1000).map { entry("favorite.video\($0)", video: video("video\($0)")) } + [older]
+        service.mergeServerRecords(try incoming.map { try ICloudSyncService.record(for: $0) })
+
+        #expect(fixture.library.favorites.count == 1001)
+        #expect(fixture.library.isFavorite(video("mine")))
+        let cache = try fixture.cache()
+        #expect(cache.entries.count >= 1001)
+        #expect(cache.dirty.contains("favorite.mine"))
+        #expect(!cache.dirty.contains("favorite.video0"))
+        // One pass over the library, not one for every record.
+        #expect(saves < 20)
+    }
+
+    @Test("Only an account that is gone ends sync; one that will be back doesn't")
+    func passingOutage() {
+        #expect(ICloudSyncService.endsSync(.noAccount))
+        #expect(ICloudSyncService.endsSync(.restricted))
+        #expect(!ICloudSyncService.endsSync(.temporarilyUnavailable))
+        #expect(!ICloudSyncService.endsSync(.couldNotDetermine))
+        #expect(!ICloudSyncService.endsSync(.available))
+    }
+
+    @Test("A library that can't be read is kept beside the new one, not written over")
+    func unreadableLibrary() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let damaged = Data("{\"favorites\": [".utf8)
+        try damaged.write(to: fixture.libraryURL)
+        LibraryStore(fileURL: fixture.libraryURL).toggleFavorite(video("new"))
+
+        let kept = try FileManager.default.contentsOfDirectory(at: fixture.folder, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("library.json.recovery-") }
+        try #require(kept.count == 1)
+        #expect(try kept.map { try Data(contentsOf: $0) } == [damaged])
+        #expect(LibraryStore(fileURL: fixture.libraryURL).favorites.map(\.id) == ["new"])
+
+        // Reset App erases everything, what was set aside included — and nothing else here.
+        StoredFile.eraseSetAside(in: fixture.folder)
+        #expect(!FileManager.default.fileExists(atPath: kept[0].path))
+        #expect(FileManager.default.fileExists(atPath: fixture.libraryURL.path))
     }
 
     @Test("Offline playback stays queued across relaunch and disabled sync ignores cloud records")
@@ -437,7 +493,7 @@ struct ICloudSyncServiceTests {
         let relaunched = fixture.service()
         let newer = CloudSyncEntry(key: saved.key, modifiedAt: saved.modifiedAt.addingTimeInterval(1),
                                    changeID: "remote", position: PlaybackPosition(seconds: 50, duration: 600))
-        relaunched.mergeServerRecord(try ICloudSyncService.record(for: newer))
+        relaunched.mergeServerRecords([try ICloudSyncService.record(for: newer)])
         #expect(!relaunched.isEnabled)
         #expect(fixture.playbackPositions.position(for: "video")?.seconds == 40)
         #expect(try fixture.cache().dirty.contains("playback.video"))

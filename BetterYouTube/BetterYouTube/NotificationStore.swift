@@ -149,8 +149,7 @@ final class NotificationStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else {
+        guard let snapshot = StoredFile.read(Snapshot.self, from: fileURL) else {
             if mode != .off { mode = .off }
             return
         }

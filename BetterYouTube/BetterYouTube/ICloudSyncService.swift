@@ -98,8 +98,7 @@ final class ICloudSyncService: ObservableObject {
             } catch {
                 // Preserve the damaged file for recovery. The library has its own durable
                 // versions, so it can safely recreate the upload queue with a fresh engine.
-                let recovery = fileURL.appendingPathExtension("recovery-\(UUID().uuidString)")
-                try? FileManager.default.copyItem(at: fileURL, to: recovery)
+                StoredFile.setAside(fileURL)
                 isEnabled = false
                 defaults.set(false, forKey: Self.enabledKey)
                 library.prepareForNewCloudAccount()
@@ -195,9 +194,12 @@ final class ICloudSyncService: ObservableObject {
         }
         do {
             let container = CKContainer(identifier: Self.containerIdentifier)
-            guard try await container.accountStatus() == .available else {
+            let status = try await container.accountStatus()
+            guard status == .available else {
                 guard revision == generation else { return }
-                statusMessage = String(localized: "Sign in to iCloud in system settings to sync this library.")
+                statusMessage = Self.endsSync(status)
+                    ? String(localized: "Sign in to iCloud in system settings to sync this library.")
+                    : Self.accountAwayMessage
                 return
             }
             let accountID = try await container.userRecordID().recordName
@@ -249,6 +251,7 @@ final class ICloudSyncService: ObservableObject {
         cache = Cache()
         lastSyncDate = nil
         if cacheIsWritable { try? FileManager.default.removeItem(at: fileURL) }
+        StoredFile.eraseSetAside(in: fileURL.deletingLastPathComponent())
     }
 
     func finishDeviceReset() {
@@ -376,6 +379,10 @@ final class ICloudSyncService: ObservableObject {
             let status = try await container.accountStatus()
             guard revision == generation, isEnabled else { return }
             guard status == .available else {
+                guard Self.endsSync(status) else {
+                    statusMessage = Self.accountAwayMessage
+                    return
+                }
                 // Preserve data and the original identity, but require an explicit opt-in
                 // after signing out. Never copy an old account's library automatically.
                 setEnabled(false)
@@ -389,6 +396,21 @@ final class ICloudSyncService: ObservableObject {
         } catch {
             guard revision == generation, isEnabled else { return }
             show(error)
+        }
+    }
+
+    private static var accountAwayMessage: String {
+        String(localized: "iCloud isn't available right now. Sync carries on once it is back.")
+    }
+
+    /// Whether an account that can't be used is one that is gone, rather than one that will be
+    /// back: iCloud waiting for the password again, or out of reach. Those used to switch sync off
+    /// as signing out does, for good, and nothing on this device said so outside Settings.
+    nonisolated static func endsSync(_ status: CKAccountStatus) -> Bool {
+        switch status {
+        case .noAccount, .restricted: true
+        case .available, .temporarilyUnavailable, .couldNotDetermine: false
+        @unknown default: false
         }
     }
 
@@ -478,12 +500,13 @@ extension ICloudSyncService: CKSyncEngineDelegate {
             @unknown default: setEnabled(false)
             }
         case .fetchedRecordZoneChanges(let changes):
-            for modification in changes.modifications { mergeServerRecord(modification.record) }
+            mergeServerRecords(changes.modifications.map(\.record))
             // Normal removals are saved tombstones. Physical deletions mean data was removed
             // outside the app; drop the cached copy and prevent a stale pending save resurrecting it.
+            playbackPositions.flush()
+            var removals: [CloudSyncEntry] = []
             for deletion in changes.deletions where deletion.recordID.zoneID == Self.zoneID {
                 let key = deletion.recordID.recordName
-                if CloudPlaybackPosition.videoID(in: key) != nil { playbackPositions.flush() }
                 guard let old = cache.entries[key] else { continue }
                 let removed = CloudSyncEntry(key: key, modifiedAt: max(Date(), old.modifiedAt.addingTimeInterval(0.001)),
                                              changeID: UUID().uuidString, video: nil, value: nil)
@@ -491,8 +514,9 @@ extension ICloudSyncService: CKSyncEngineDelegate {
                 cache.systemFields[key] = nil
                 cache.dirty.remove(key)
                 syncEngine.state.remove(pendingRecordZoneChanges: [.saveRecord(deletion.recordID)])
-                applyToStores([removed])
+                removals.append(removed)
             }
+            if !removals.isEmpty { applyToStores(removals) }
             persist()
         case .fetchedDatabaseChanges(let changes):
             if changes.deletions.contains(where: { $0.zoneID == Self.zoneID }) {
@@ -510,11 +534,12 @@ extension ICloudSyncService: CKSyncEngineDelegate {
                     syncEngine.state.add(pendingRecordZoneChanges: [.saveRecord(record.recordID)])
                 }
             }
+            var conflicts: [CKRecord] = []
             for failed in changes.failedRecordSaves {
                 let key = failed.record.recordID.recordName
                 switch failed.error.code {
                 case .serverRecordChanged:
-                    if let server = failed.error.serverRecord { mergeServerRecord(server) }
+                    if let server = failed.error.serverRecord { conflicts.append(server) }
                     else { show(failed.error) }
                 case .zoneNotFound:
                     cache.systemFields[key] = nil
@@ -526,6 +551,7 @@ extension ICloudSyncService: CKSyncEngineDelegate {
                 default: show(failed.error) // CKSyncEngine retries transient failures.
                 }
             }
+            mergeServerRecords(conflicts)
             persist()
         case .sentDatabaseChanges(let changes):
             for failure in changes.failedZoneSaves { show(failure.error) }
@@ -568,28 +594,38 @@ extension ICloudSyncService: CKSyncEngineDelegate {
         return records.isEmpty ? nil : CKSyncEngine.RecordZoneChangeBatch(recordsToSave: records)
     }
 
+    /// Takes in what the server sent, all of it at once: the stores sort and save their whole
+    /// list for every merge, so a first sync taken record by record held the app still for
+    /// seconds — eighteen of them for a thousand videos.
+    ///
     /// Also testable with CloudKit records without creating a live sync engine.
-    func mergeServerRecord(_ record: CKRecord) {
-        guard isEnabled, cacheIsWritable, !resettingDevice, record.recordID.zoneID == Self.zoneID else { return }
-        guard let incoming = Self.entry(from: record) else {
-            operationFailed = true
-            statusMessage = String(localized: "Update the app to read an unsupported iCloud record.")
-            return
-        }
-        let key = incoming.key
+    func mergeServerRecords(_ records: [CKRecord]) {
+        guard isEnabled, cacheIsWritable, !resettingDevice else { return }
+        let ours = records.filter { $0.recordID.zoneID == Self.zoneID }
+        guard !ours.isEmpty else { return }
         // Include playback since the last five-second checkpoint in conflict resolution.
         // A fetched record must not displace a more recent, still-unflushed local seek.
-        if CloudPlaybackPosition.videoID(in: key) != nil { playbackPositions.flush() }
-        cache.systemFields[key] = Self.systemFields(of: record)
-        if let local = cache.entries[key], local.isNewer(than: incoming) {
-            cache.dirty.insert(key)
-            engine?.state.add(pendingRecordZoneChanges: [.saveRecord(record.recordID)])
-        } else {
-            cache.entries[key] = incoming
-            cache.dirty.remove(key)
-            engine?.state.remove(pendingRecordZoneChanges: [.saveRecord(record.recordID)])
-            applyToStores([incoming])
+        playbackPositions.flush()
+        var accepted: [CloudSyncEntry] = []
+        for record in ours {
+            guard let incoming = Self.entry(from: record) else {
+                operationFailed = true
+                statusMessage = String(localized: "Update the app to read an unsupported iCloud record.")
+                continue
+            }
+            let key = incoming.key
+            cache.systemFields[key] = Self.systemFields(of: record)
+            if let local = cache.entries[key], local.isNewer(than: incoming) {
+                cache.dirty.insert(key)
+                engine?.state.add(pendingRecordZoneChanges: [.saveRecord(record.recordID)])
+            } else {
+                cache.entries[key] = incoming
+                cache.dirty.remove(key)
+                engine?.state.remove(pendingRecordZoneChanges: [.saveRecord(record.recordID)])
+                accepted.append(incoming)
+            }
         }
+        if !accepted.isEmpty { applyToStores(accepted) }
         persist()
     }
 

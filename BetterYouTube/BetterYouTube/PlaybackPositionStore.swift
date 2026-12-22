@@ -69,6 +69,8 @@ final class PlaybackPositionStore: ObservableObject {
             seedLegacyPositions()
             hasChanges = true
             flush()
+        } else {
+            StoredFile.setAside(fileURL)
         }
     }
 

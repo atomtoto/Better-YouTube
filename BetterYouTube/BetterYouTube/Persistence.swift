@@ -1,6 +1,35 @@
 import Foundation
 import Combine
 
+/// The JSON files the stores keep.
+enum StoredFile {
+    /// What a file holds, or nil when there is nothing to read.
+    ///
+    /// A file that makes no sense — cut short, or written by a newer version of the app — is set
+    /// aside rather than left in place: the store starts empty, and its next save would put that
+    /// emptiness over a whole library. One the system won't open yet, as before a phone's first
+    /// unlock, is left where it is: there is nothing wrong with it.
+    static func read<Contents: Decodable>(_ type: Contents.Type, from url: URL) -> Contents? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        if let contents = try? JSONDecoder().decode(type, from: data) { return contents }
+        setAside(url)
+        return nil
+    }
+
+    /// Keeps a file that made no sense beside where it was, for it to be recovered.
+    static func setAside(_ url: URL) {
+        try? FileManager.default.moveItem(at: url, to: url.appendingPathExtension("recovery-\(UUID().uuidString)"))
+    }
+
+    /// Deletes what was set aside in a folder, for *Reset App*: it is still somebody's library.
+    static func eraseSetAside(in folder: URL) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension.hasPrefix("recovery-") {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+}
+
 /// The offline library and its per-video sync history, persisted together as JSON in Documents.
 /// Watch Later here is the app's own list; the separate youtube.com session uses the account's
 /// real playlist through `WatchLaterStore`. Neither YouTube sign-in is copied through iCloud.
@@ -45,8 +74,7 @@ final class LibraryStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data) else { return }
+        guard let snapshot = StoredFile.read(Snapshot.self, from: fileURL) else { return }
         syncEntries = (snapshot.syncEntries ?? [:]).filter { Self.isLibraryEntry($0.value) }
         // Old installs have only arrays. Give their entries stable, ancient dates, rather than
         // claiming the app's launch time as a fresh edit that could override remote deletions.

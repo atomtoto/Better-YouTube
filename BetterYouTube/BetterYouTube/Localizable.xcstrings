@@ -4376,6 +4376,22 @@
         }
       }
     },
+    "iCloud isn't available right now. Sync carries on once it is back." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud n’est pas disponible pour le moment. La synchro reprendra dès son retour."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud no está disponible en este momento. La sincronización continuará cuando vuelva."
+          }
+        }
+      }
+    },
     "iCloud isn't available in this build: it was signed without iCloud, as a free Apple developer account requires. Your library stays on this device." : {
       "localizations" : {
         "fr" : {
@@ -9560,6 +9576,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El orden viene de tu página de inicio de YouTube, leída en una vista web con sesión iniciada. Todo lo que se muestra de cada vídeo viene de la API de datos."
+          }
+        }
+      }
+    },
+    "the page stopped twice in a row" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la page s’est arrêtée deux fois de suite"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la página se detuvo dos veces seguidas"
           }
         }
       }
