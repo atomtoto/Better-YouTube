@@ -372,6 +372,10 @@ private struct SearchField: ViewModifier {
         } else {
             ForEach(viewModel.suggestions(for: text, recents: recents.terms)) { suggestion in
                 Button {
+                    // In the field at once, rather than when the model's copy reaches it: a Mac's
+                    // Return key goes on to submit the field, which still held the letters typed,
+                    // and those were searched for instead.
+                    text = suggestion.text
                     viewModel.search(term: suggestion.text)
                 } label: {
                     // Text in the primary colour and a grey symbol, as the system's own search

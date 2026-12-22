@@ -152,6 +152,9 @@ final class SearchViewModel: ObservableObject {
     /// while you type.
     func submitOrOpen(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // On its way already: a suggestion chosen with the arrows and the Return key of a Mac is
+        // submitted once by itself, and once more by the field.
+        if isSearching || isOpeningLink, trimmed == submittedQuery { return }
         if let link = link(for: trimmed) {
             setSubmittedQuery(trimmed)
             open(link)

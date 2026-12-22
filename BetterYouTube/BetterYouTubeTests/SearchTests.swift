@@ -68,6 +68,28 @@ struct SearchTests {
         #expect(recents.terms == ["fast"])
     }
 
+    @Test("what is on its way already isn't asked for twice, and can be asked for again after")
+    func submittedTwice() async throws {
+        answerSearches { _ in Fixture.search(videos: ["v1"], channels: [], next: nil) }
+        search.search(term: "nasa")
+        search.submitOrOpen("nasa")
+        #expect(search.submissions == 1)
+        try await finished()
+        #expect(asked("search").count == 1)
+        search.submitOrOpen("nasa ")
+        try await finished()
+        #expect(asked("search").count == 2)
+
+        let link = "https://www.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ"
+        search.submitOrOpen(link)
+        search.submitOrOpen(link)
+        try await opened()
+        #expect(search.path.count == 1)
+        search.submitOrOpen(link)
+        try await opened()
+        #expect(search.path.count == 2)
+    }
+
     @Test("a filter changed while a search is on its way applies to that search")
     func filterDuringSearch() async throws {
         let unfiltered = Gate()
