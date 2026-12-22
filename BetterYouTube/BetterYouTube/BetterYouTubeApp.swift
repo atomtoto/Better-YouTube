@@ -294,11 +294,11 @@ struct PlayerCommands: Commands {
 
         CommandGroup(after: .sidebar) {
             Divider()
-            Button("Home") { router.selectedTab = .home }
+            Button("Home") { router.go(to: .home) }
                 .keyboardShortcut("1", modifiers: .command)
-            Button("Search") { router.selectedTab = .search }
+            Button("Search") { router.go(to: .search) }
                 .keyboardShortcut("2", modifiers: .command)
-            Button("Library") { router.selectedTab = .library }
+            Button("Library") { router.go(to: .library) }
                 .keyboardShortcut("3", modifiers: .command)
         }
     }

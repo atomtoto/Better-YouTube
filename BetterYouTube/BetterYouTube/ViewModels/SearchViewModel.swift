@@ -299,19 +299,31 @@ final class SearchViewModel: ObservableObject {
         case .video(let id, let start):
             await PlayerManager.shared.open(videoId: id, startTime: start)
         case .playlist(let id):
-            path.append(Playlist(id: id, title: "", description: "", thumbnailURL: nil))
+            show(Playlist(id: id, title: "", description: "", thumbnailURL: nil))
         case .channel(let id):
-            path.append(Channel(id: id, title: "", description: "", thumbnailURL: nil))
+            show(Channel(id: id, title: "", description: "", thumbnailURL: nil))
         case .handle(let handle):
             let channel = try await service.channel(handle: handle)
             // The field was cleared, or something else asked for, while YouTube was looking.
             guard !Task.isCancelled else { return }
             if let channel {
-                path.append(channel)
+                show(channel)
             } else {
                 linkError = String(localized: "YouTube has no channel called \(handle).")
             }
         }
+    }
+
+    /// Opens a page over the search.
+    private func show(_ page: some Hashable) {
+        uncover()
+        path.append(page)
+    }
+
+    /// Puts the player away if it is open. A Mac's toolbar keeps the field in reach over a video,
+    /// and what was asked for there came up behind it.
+    private func uncover() {
+        if PlayerManager.shared.isExpanded { PlayerManager.shared.collapse() }
     }
 
     private func stopOpeningLink() {
@@ -362,6 +374,7 @@ final class SearchViewModel: ObservableObject {
         // They are at the bottom of the stack, and a search asked for from outside the app can
         // find a channel open over them.
         if !path.isEmpty { path = NavigationPath() }
+        uncover()
         // Said here rather than once the task gets to run: a screen appearing in between would
         // take Search for unused, and raise the keyboard over the results to come.
         isSearching = true

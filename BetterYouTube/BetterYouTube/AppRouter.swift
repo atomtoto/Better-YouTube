@@ -65,10 +65,15 @@ final class AppRouter: ObservableObject {
         return false
     }
 
+    /// Goes to a section, out from under the player if it is open.
+    func go(to tab: Tab) {
+        PlayerManager.shared.collapse()
+        selectedTab = tab
+    }
+
     /// Opens Search on these words and runs it, out from under the player if it is open.
     func search(_ term: String) {
-        PlayerManager.shared.collapse()
-        selectedTab = .search
+        go(to: .search)
         pendingSearch = term
     }
 
@@ -96,8 +101,7 @@ final class AppRouter: ObservableObject {
 
     /// Pushes a page onto Home, out from under the player if it is open.
     private func show<Destination: Hashable>(_ destination: Destination) {
-        PlayerManager.shared.collapse()
-        selectedTab = .home
+        go(to: .home)
         homePath.append(destination)
     }
 }

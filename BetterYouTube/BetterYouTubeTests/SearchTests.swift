@@ -413,6 +413,23 @@ struct SearchTests {
         try await finished()
     }
 
+    @Test("what is asked for over an open video comes out from under it")
+    func searchUnderTheVideo() async throws {
+        answerSearches { _ in Fixture.search(videos: ["v1"], channels: [], next: nil) }
+        let player = PlayerManager.shared
+        defer { player.isExpanded = false }
+
+        player.isExpanded = true
+        search.submitOrOpen("nasa")
+        #expect(!player.isExpanded)
+        try await finished()
+
+        player.isExpanded = true
+        search.submitOrOpen("https://www.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ")
+        try await opened()
+        #expect(!player.isExpanded)
+    }
+
     // MARK: Recent searches
 
     @Test("recent searches keep the last dozen, newest first, each once")
