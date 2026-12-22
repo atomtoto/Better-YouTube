@@ -561,11 +561,13 @@ actor YouTubeAPIService {
     }
 
     /// A playlist's title, owner and size, for one opened from a link rather than from a list
-    /// that already carried them. 1 unit.
+    /// that already carried them. 1 unit. With the account when there is one: a private playlist
+    /// isn't there for anyone else.
     func playlist(id: String) async throws -> Playlist? {
         let response: YTListResponse<YTResourceItem> = try await request(
             path: "playlists",
-            query: ["part": "snippet,contentDetails", "id": id]
+            query: ["part": "snippet,contentDetails", "id": id],
+            usesAccountIfThere: true
         )
         return response.items.first.map(Playlist.init(resource:))
     }
@@ -700,14 +702,25 @@ actor YouTubeAPIService {
 
     /// One page of a playlist, enriched with durations and counts. 2 units: the page, and the
     /// `videos.list` that fills it in.
+    ///
+    /// Asked for with the account when there is one, since the account's own private playlists
+    /// are only there for it: with the API key alone, YouTube refuses them.
     func videos(inPlaylist playlistId: String, maxResults: Int = 50, pageToken: String?) async throws -> Page<Video> {
+        try await videos(inPlaylist: playlistId, maxResults: maxResults, pageToken: pageToken, usesAccountIfThere: true)
+    }
+
+    private func videos(
+        inPlaylist playlistId: String, maxResults: Int, pageToken: String?, usesAccountIfThere: Bool
+    ) async throws -> Page<Video> {
         var query = [
             "part": "snippet,contentDetails",
             "playlistId": playlistId,
             "maxResults": "\(maxResults)"
         ]
         if let pageToken { query["pageToken"] = pageToken }
-        let response: YTListResponse<YTPlaylistItemResource> = try await request(path: "playlistItems", query: query)
+        let response: YTListResponse<YTPlaylistItemResource> = try await request(
+            path: "playlistItems", query: query, usesAccountIfThere: usesAccountIfThere
+        )
         let videos = await enrich(response.items.compactMap(Video.init(playlistItem:)))
         return Page(items: videos, nextPageToken: response.nextPageToken)
     }
@@ -732,7 +745,10 @@ actor YouTubeAPIService {
     func videos(byChannel channelId: String, maxResults: Int = 30, pageToken: String?) async throws -> Page<Video> {
         guard let uploads = try await uploadsPlaylistId(for: channelId) else { return Page(items: [], nextPageToken: nil) }
         do {
-            return try await videos(inPlaylist: uploads, maxResults: maxResults, pageToken: pageToken)
+            // Public by nature, so read as every other public list is: with the key.
+            return try await videos(
+                inPlaylist: uploads, maxResults: maxResults, pageToken: pageToken, usesAccountIfThere: false
+            )
         } catch APIError.notFound {
             // The playlist of a channel that has never uploaded anything is named but isn't there.
             return Page(items: [], nextPageToken: nil)

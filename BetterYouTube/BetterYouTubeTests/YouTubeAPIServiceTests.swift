@@ -44,6 +44,20 @@ struct YouTubeAPIServiceTests {
         #expect(page.nextPageToken == nil)
     }
 
+    @Test("a playlist is read as the account, which may be the only one allowed to; a channel's uploads aren't")
+    func playlistUsesTheAccount() async throws {
+        let stub = StubAPI(accessToken: "token")
+        stub.respond(to: "playlistItems") { _ in Fixture.playlistItems(["a1"], next: nil) }
+        stub.respond(to: "videos") { _ in Fixture.videos(["a1"]) }
+        stub.respond(to: "channels") { _ in Fixture.channels(["UC1"], uploads: true) }
+
+        _ = try await stub.service.videos(inPlaylist: "PL1", pageToken: nil)
+        #expect(stub.requests.first { $0.endpoint == "playlistItems" }?.authorization == "Bearer token")
+
+        _ = try await stub.service.videos(byChannel: "UC1", pageToken: nil)
+        #expect(stub.requests.last { $0.endpoint == "playlistItems" }?.authorization == nil)
+    }
+
     @Test("a video the details call doesn't return keeps what the playlist said")
     func enrichmentGap() async throws {
         let stub = StubAPI()
@@ -822,5 +836,75 @@ struct PlaylistDetailsTests {
 
     private var playlist: Playlist {
         Playlist(id: "PL1", title: "List", description: "", thumbnailURL: nil, itemCount: 2)
+    }
+}
+
+/// Renewing the Google sign-in, against a keychain and a Google of the test's own.
+@MainActor
+struct GoogleRenewalTests {
+    @MainActor
+    private final class Google {
+        var stored: OAuthTokens?
+        var requests = 0
+        /// Held until the test lets Google answer.
+        var answer: CheckedContinuation<OAuthTokens, Error>?
+
+        init() {
+            stored = OAuthTokens(accessToken: "old", refreshToken: "refresh", expiresAt: .distantPast, grantedScope: nil)
+        }
+
+        func service() -> GoogleAuthService {
+            GoogleAuthService(
+                storage: SignInStorage(load: { self.stored }, save: { self.stored = $0; return true },
+                                       clear: { self.stored = nil }),
+                refresher: { _ in
+                    self.requests += 1
+                    return try await withCheckedThrowingContinuation { self.answer = $0 }
+                }
+            )
+        }
+
+        func waitForRequest() async throws {
+            let deadline = Date().addingTimeInterval(3)
+            while answer == nil, Date() < deadline { try await Task.sleep(for: .milliseconds(5)) }
+            try #require(answer != nil)
+        }
+    }
+
+    private let renewed = OAuthTokens(accessToken: "new", refreshToken: nil,
+                                      expiresAt: Date().addingTimeInterval(3600), grantedScope: nil)
+
+    @Test("requests made together share one renewal")
+    func sharedRenewal() async throws {
+        let google = Google()
+        let service = google.service()
+        async let first = service.accessToken()
+        async let second = service.accessToken()
+        try await google.waitForRequest()
+        for _ in 0..<10 { await Task.yield() }
+        google.answer?.resume(returning: renewed)
+        #expect(await [first, second] == ["new", "new"])
+        #expect(google.requests == 1)
+        #expect(google.stored?.accessToken == "new")
+        #expect(google.stored?.refreshToken == "refresh")
+    }
+
+    @Test("signing out while a renewal is under way stays signed out", arguments: [false, true])
+    func signOutDuringRenewal(isRefused: Bool) async throws {
+        let google = Google()
+        let service = google.service()
+        async let token = service.accessToken()
+        try await google.waitForRequest()
+        service.signOut()
+        if isRefused {
+            google.answer?.resume(throwing: AuthError.tokenRejected("revoked"))
+        } else {
+            google.answer?.resume(returning: renewed)
+        }
+        #expect(await token == nil)
+        #expect(google.stored == nil)
+        #expect(!service.hasRealSignIn)
+        // Signing out on purpose is not something to explain.
+        #expect(service.lastSignOutReason == nil)
     }
 }

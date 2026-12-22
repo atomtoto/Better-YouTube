@@ -112,6 +112,15 @@ enum KeychainStore {
     }
 }
 
+/// Where the sign-in is kept between launches, and what is dropped with it. The app's own is the
+/// keychain; a test passes one of its own, so that it never signs anybody out.
+@MainActor
+struct SignInStorage {
+    var load: () -> OAuthTokens?
+    var save: (OAuthTokens) -> Bool
+    var clear: () -> Void
+}
+
 // MARK: - Presentation anchor
 
 /// Keep the window captured on the main actor when sign-in starts. AuthenticationServices may
@@ -198,13 +207,35 @@ final class GoogleAuthService: ObservableObject {
         didSet { isSignedIn = tokens != nil || DemoMode.isRunning }
     }
 
+    private let storage: SignInStorage
+    /// Asks Google for new tokens, unless a test answers for it.
+    private lazy var refresher: @MainActor (String) async throws -> OAuthTokens = { [unowned self] in
+        try await refresh(refreshToken: $0)
+    }
+    /// The renewal under way, which every request that needs a token waits for.
+    private var renewal: Task<String?, Never>?
+
     /// A real sign-in, as opposed to the demo's account, which only stands in for one.
     var hasRealSignIn: Bool { tokens != nil }
 
-    private init() {
+    private convenience init() {
+        self.init(storage: SignInStorage(
+            load: { KeychainStore.load() },
+            save: { KeychainStore.save($0) },
+            clear: {
+                KeychainStore.clear()
+                UserDefaults.standard.removeObject(forKey: Self.grantedScopeKey)
+                AccountLibraryCache.shared.clearAccount()
+            }
+        ))
+    }
+
+    init(storage: SignInStorage, refresher: (@MainActor (String) async throws -> OAuthTokens)? = nil) {
+        self.storage = storage
         self.clientId = UserDefaults.standard.string(forKey: Self.clientIdKey) ?? ""
-        self.tokens = KeychainStore.load()
+        self.tokens = storage.load()
         self.isSignedIn = tokens != nil || DemoMode.isRunning
+        if let refresher { self.refresher = refresher }
         discardTokensGrantedForAnotherScope()
     }
 
@@ -319,10 +350,11 @@ final class GoogleAuthService: ObservableObject {
 
         // The credentials have to be in the keychain before the app calls itself signed in: a
         // sign-in that isn't stored is a sign-in that ends at the next launch, silently.
-        guard KeychainStore.save(tokens) else { throw AuthError.credentialsNotStored }
+        guard storage.save(tokens) else { throw AuthError.credentialsNotStored }
         UserDefaults.standard.set(tokens.grantedScope, forKey: Self.grantedScopeKey)
         // What Library kept from last time may be another account's.
         AccountLibraryCache.shared.clearAccount()
+        renewal = nil
         self.tokens = tokens
         lastSignOutReason = nil
     }
@@ -334,9 +366,8 @@ final class GoogleAuthService: ObservableObject {
     /// `reason` is set only when the app is the one ending the session, so Settings can say what
     /// happened instead of leaving you to discover it.
     private func signOut(reason: String?) {
-        KeychainStore.clear()
-        UserDefaults.standard.removeObject(forKey: Self.grantedScopeKey)
-        AccountLibraryCache.shared.clearAccount()
+        storage.clear()
+        renewal = nil
         tokens = nil
         lastSignOutReason = reason
         // Set outright rather than leaning on the observer: this also runs from `init`, where
@@ -379,13 +410,27 @@ final class GoogleAuthService: ObservableObject {
         return await renewAccessToken()
     }
 
+    /// One renewal at a time: a screen makes several requests at once, and each used to ask Google
+    /// for a token of its own.
     private func renewAccessToken() async -> String? {
+        if let renewal { return await renewal.value }
+        let task = Task { await requestAccessToken() }
+        renewal = task
+        let token = await task.value
+        if renewal == task { renewal = nil }
+        return token
+    }
+
+    private func requestAccessToken() async -> String? {
         guard let refreshToken = tokens?.refreshToken else {
             signOut(reason: Self.testingExpiryExplanation)
             return nil
         }
         do {
-            var refreshed = try await refresh(refreshToken: refreshToken)
+            var refreshed = try await refresher(refreshToken)
+            // Signed out, or in as someone else, while Google was answering. Kept, these tokens
+            // signed the app back in to the account it had just been signed out of.
+            guard tokens?.refreshToken == refreshToken else { return nil }
             // Google omits the refresh token on refresh responses; keep the original. It can
             // leave out the scope too, which doesn't mean the grant shrank.
             if refreshed.refreshToken == nil { refreshed.refreshToken = refreshToken }
@@ -393,10 +438,11 @@ final class GoogleAuthService: ObservableObject {
             // A write that fails leaves the item that was already there — the refresh token
             // included — so the sign-in survives the next launch all the same. There is nothing
             // to report, and nothing to throw away.
-            KeychainStore.save(refreshed)
+            _ = storage.save(refreshed)
             tokens = refreshed
             return refreshed.accessToken
         } catch AuthError.tokenRejected {
+            guard tokens?.refreshToken == refreshToken else { return nil }
             // Revoked, or a Testing-mode refresh token past its 7-day life: ask for a fresh consent.
             signOut(reason: Self.testingExpiryExplanation)
             return nil
