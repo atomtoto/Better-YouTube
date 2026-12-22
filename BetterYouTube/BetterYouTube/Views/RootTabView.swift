@@ -251,7 +251,8 @@ private struct SearchStack: View {
     @AppStorage(SearchTabPreference.storageKey) private var searchInTabBar = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    /// When Search was opened, until its field has had the focus that comes with that.
+    /// When Search was opened, or the phone turned, until its field has had the focus that comes
+    /// with that.
     @State private var openedAt: ContinuousClock.Instant?
     #endif
 
@@ -268,16 +269,33 @@ private struct SearchStack: View {
         // field under the title was drawn without its capsule.
         .id(isFieldUnderTitle)
         // The button that turns into the field focuses it each time, whatever there is to show:
-        // the keyboard came up over the results come back to, or brought by a link. Only that
-        // first focus is undone. Any after it is the reader's.
-        .onAppear { if !isFieldUnderTitle { openedAt = .now } }
+        // the keyboard came up over the results come back to, or brought by a link. It does it
+        // again when the phone is turned, even for the video open over all this. Only that first
+        // focus is undone. Any after it is the reader's.
+        .onAppear { expectFocus() }
+        .onChange(of: verticalSizeClass) { if !isFieldFocused { expectFocus() } }
         .onChange(of: isFieldFocused) { _, isFocused in
             guard isFocused, let openedAt else { return }
             self.openedAt = nil
-            if openedAt.duration(to: .now) < .seconds(2), !search.isReadyToType { isFieldFocused = false }
+            guard openedAt.duration(to: .now) < .seconds(4),
+                  !search.isReadyToType || PlayerManager.shared.isExpanded else { return }
+            isFieldFocused = false
+            // Still on its way the first time Search opens, the field doesn't hear that.
+            Task {
+                try? await Task.sleep(for: .milliseconds(350))
+                isFieldFocused = false
+            }
         }
         #endif
     }
+
+    #if os(iOS)
+    /// Notes that the field is about to be focused, if it is on the screen: a page opened over
+    /// Search has none.
+    private func expectFocus() {
+        if !isFieldUnderTitle, search.path.isEmpty { openedAt = .now }
+    }
+    #endif
 
     /// Along the bottom when Search is a button of its own there, which turns into the field.
     /// Under the title when it is a tab like the others, and when the tabs run along the top, as
