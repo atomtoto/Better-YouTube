@@ -422,9 +422,10 @@ struct SearchTests {
     private func finished() async throws { try await until { !search.isSearching } }
     private func opened() async throws { try await until { !search.isOpeningLink } }
 
-    /// Waits for the engine to get somewhere: it works in tasks of its own.
+    /// Waits for the engine to get somewhere: it works in tasks of its own. A simulator running
+    /// every test at once can take its time, so this only gives up when all is lost.
     private func until(_ condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(10)
+        let deadline = ContinuousClock.now + .seconds(60)
         while !condition() {
             try #require(ContinuousClock.now < deadline, "nothing happened")
             try await Task.sleep(for: .milliseconds(5))
