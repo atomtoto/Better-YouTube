@@ -315,7 +315,7 @@ final class SearchViewModel: ObservableObject {
     }
 
     /// Opens a page over the search.
-    private func show(_ page: some Hashable) {
+    private func show(_ page: some Hashable & Codable) {
         uncover()
         path.append(page)
     }
