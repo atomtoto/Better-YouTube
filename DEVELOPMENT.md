@@ -3,6 +3,15 @@
 What the code doesn't tell you: conventions, decisions, and what can only be checked on a device.
 Setup is in the [README](README.md).
 
+## Files
+
+- The app's sources sit in one folder per area (`Playback`, `Downloads`, `Library`, `Sync`…), each
+  with its services, view models and views; `Common` is for what several areas use. What the build
+  settings name (Info.plists, entitlements) and the resources stay at the root.
+- Every folder is synchronized with Xcode: a file added to one is in its target, and the project
+  file doesn't change. It lists only the exceptions: Info.plists, the icon the Watch app borrows
+  from the app, and folders copied whole (`Fixtures`, the extension's `_locales` and `icons`).
+
 ## iOS and macOS in one target
 
 - Native SwiftUI on both (`SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx"`, `SDKROOT = auto`),

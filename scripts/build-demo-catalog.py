@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds the demo mode's catalogue: BetterYouTube/BetterYouTube/DemoCatalog.json.
+"""Builds the demo mode's catalogue: BetterYouTube/BetterYouTube/Demo/DemoCatalog.json.
 
 The demo shows real, public videos — they play through YouTube's own embed, which needs no key —
 with everything else the app shows about them taken from this file: titles, descriptions,
@@ -21,7 +21,7 @@ import subprocess
 import sys
 import time
 
-OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "BetterYouTube" / "BetterYouTube" / "DemoCatalog.json"
+OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "BetterYouTube" / "BetterYouTube" / "Demo" / "DemoCatalog.json"
 
 # Each channel's most recent uploads, by handle.
 CHANNELS = [
