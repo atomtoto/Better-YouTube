@@ -1,8 +1,9 @@
 {
   "name": "Better YouTube",
   "subtitle": "An unofficial YouTube client",
-  "description": "Better YouTube is an unofficial, open-source YouTube client for iPhone and iPad, built with SwiftUI to feel like a first-party Apple app. It has no server of its own: the app talks to Google's YouTube Data API directly from your device, and its developer only receives the feedback you choose to send.\n\nThis source is the project's own. The code, the site and the privacy policy live at https://github.com/atomtoto/Better-YouTube.",
+  "description": "Better YouTube is an unofficial, open-source YouTube client for iPhone and iPad, built with SwiftUI to feel like a first-party Apple app. It has no server of its own: the app talks to Google's YouTube Data API directly from your device, and its developer only receives the feedback you choose to send.\n\nThis source is the project's own. The code, the site and the privacy policy live at https://github.com/atomtoto/Better-YouTube.\n\nFilms shown in the header: Blender Studio, CC BY 4.0, https://studio.blender.org.",
   "iconURL": "https://atomtoto.github.io/Better-YouTube/altstore-icon.png",
+  "headerURL": "https://atomtoto.github.io/Better-YouTube/altstore-header.jpg",
   "website": "https://atomtoto.github.io/Better-YouTube/",
   "tintColor": "#FF1F2B",
   "nsfw": false,
