@@ -6,7 +6,7 @@
 #   scripts/release.sh patch              # 1.6 → 1.6.1
 #   scripts/release.sh major --notes "…"  # 1.6 → 2.0, with what's new
 #
-# A TestFlight build alone is `gh workflow run testflight.yml`, or Xcode Cloud's Start Build.
+# A TestFlight build alone is `gh workflow run testflight.yml`.
 set -euo pipefail
 
 bump=minor

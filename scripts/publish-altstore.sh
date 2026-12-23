@@ -76,7 +76,8 @@ PY
 [ "$listed" = no ] || finish "$version is already on AltStore PAL." false
 
 release="$(gh release view "$tag" --repo "$repository" --json isDraft,body 2> /dev/null || true)"
-[ -n "$release" ] || { echo "There is no GitHub release $tag to host the package." >&2; exit 1; }
+# The Release workflow makes the release last: Apple can accept the version before it exists.
+[ -n "$release" ] || finish "There is no GitHub release $tag yet to host the package: the Release workflow makes it." false
 if [ "$(printf '%s' "$release" | python3 -c 'import json, sys; print(json.load(sys.stdin)["isDraft"])')" = True ]; then
     finish "Release $tag is still a draft: its files can't be downloaded yet. Publish it first." false
 fi

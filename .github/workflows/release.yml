@@ -1,21 +1,24 @@
 name: Release
 
-# One click publishes a version everywhere: Actions → Release → Run workflow, or
+# One click publishes a version everywhere: Actions → Release → Run workflow (from main), or
 #
 #   scripts/release.sh            # minor: 1.6 → 1.7 (patch and major too)
 #
-# GitHub conducts and builds the Mac; Xcode Cloud builds the iPhone app (DEVELOPMENT.md → Releases):
+# Xcode Cloud builds the iPhone app, GitHub the Mac app (DEVELOPMENT.md → Releases):
 #
-#   prepare      works out the version from the last tag, tags main's tip and opens a draft
-#                release. The tag starts Xcode Cloud's Release workflow, which sends the build to
-#                TestFlight (the one to submit for notarization) and attaches the Ad Hoc IPA.
-#   xcode-cloud  finds that build; its number is the Mac's build number too.
+#   prepare      checks the setup, picks the version (the last v* tag, bumped) and writes the notes.
+#   xcode-cloud  starts Xcode Cloud with a temporary tag, ci/v<version>/<run>, and waits for the
+#                iPhone build it uploads to App Store Connect; its number is the Mac's too.
+#   ad-hoc       downloads that build's Ad Hoc IPA from Xcode Cloud.
+#   testflight   hands the build to the internal testers and makes it the iOS version to submit for
+#                notarization; AltStore PAL lists it once Apple accepts it (altstore.yml).
 #   mac          builds, signs, notarizes and Sparkle-signs the Mac app.
-#   publish      waits for Xcode Cloud, attaches the Mac zip, publishes the release and adds the
-#                appcast entry. It alone publishes anything, so after a failure "Re-run failed
-#                jobs" picks up where the run stopped, without publishing anything twice.
+#   publish      tags the commit vX.Y, publishes the GitHub release with both files, then adds the
+#                appcast entry.
 #
-# AltStore PAL follows by itself once Apple accepts the version (altstore.yml).
+# Nothing is tagged or published before the last job, so a run that fails leaves nothing behind:
+# "Re-run failed jobs" picks up where it stopped (re-running xcode-cloud makes a new build), and a
+# new run releases the same version.
 
 on:
   workflow_dispatch:
@@ -26,24 +29,22 @@ on:
         options: [minor, patch, major]
         default: minor
       notes:
-        description: "What's new, for GitHub and AltStore (optional: the commits are listed anyway)"
+        description: "What's new, for GitHub, TestFlight and AltStore (optional: the commits are listed anyway)"
         required: false
 
 permissions:
-  contents: write
-  # commit-to-main.sh asks GitHub Pages for a build.
-  pages: write
+  contents: read
 
-# Two releases at once would fight over the same tag and appcast.
+# The TestFlight workflow builds through the same Xcode Cloud workflow: one at a time.
 concurrency:
-  group: release
+  group: apple-builds
   cancel-in-progress: false
 
 env:
-  XCODE_CLOUD_WORKFLOW: ${{ vars.BY_XCODE_CLOUD_RELEASE_WORKFLOW || 'Release' }}
   BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
   BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
   BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
+  BY_TESTFLIGHT_GROUPS: ${{ vars.BY_TESTFLIGHT_GROUPS }}
 
 jobs:
   prepare:
@@ -52,7 +53,8 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
-      commit: ${{ steps.version.outputs.commit }}
+      notes: ${{ steps.notes.outputs.notes }}
+      what_to_test: ${{ steps.notes.outputs.what_to_test }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,86 +84,131 @@ jobs:
               echo "::error::Missing from Settings → Secrets and variables → Actions: ${missing[*]} (DEVELOPMENT.md → Releases)."
               exit 1
           fi
-          # Before anything is tagged: the key works and Xcode Cloud has the workflow to run.
-          python3 scripts/asc.py xcode-cloud-check --workflow "$XCODE_CLOUD_WORKFLOW"
+          # Before Xcode Cloud spends any time: the key works, the workflow is there, the testers
+          # too, and no iOS version is with Apple.
+          python3 scripts/asc.py check --release
       - name: Run the portable checks
         run: scripts/check-all.sh --portable
-      - name: Work out the version
+      - name: Choose the version
         id: version
         env:
           BUMP: ${{ inputs.bump }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          latest="v$(scripts/next-version.sh --current)"
-          draft="$(gh release view "$latest" --json isDraft --jq .isDraft 2> /dev/null || echo missing)"
-          if [ "$(git rev-parse -q --verify "$latest^{commit}" || true)" = "$GITHUB_SHA" ]; then
-              # This commit is tagged already: a re-run of a release that stopped half-way picks it
-              # up again; a published one is not released twice.
-              if [ "$draft" = false ]; then
+          latest="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2> /dev/null || true)"
+          if [ -n "$latest" ]; then
+              # The appcast and AltStore commits that publish a release don't make a new one.
+              changes="$(git log --format=%s "$latest..HEAD" | grep -v '^Publish v' || true)"
+              if [ -z "$changes" ]; then
                   echo "::error::Nothing changed on main since $latest."
                   exit 1
               fi
-              version="${latest#v}"
-              echo "Resuming $latest."
-          else
-              version="$(scripts/next-version.sh "$BUMP")"
           fi
-          tag="v$version"
+          version="$(scripts/next-version.sh "$BUMP")"
           {
               echo "version=$version"
-              echo "tag=$tag"
-              echo "commit=$GITHUB_SHA"
+              echo "tag=v$version"
           } >> "$GITHUB_OUTPUT"
-          echo "Releasing $tag from $(git rev-parse --short "$GITHUB_SHA")."
-      - name: Tag and open the draft release
+          echo "Releasing v$version from $(git rev-parse --short "$GITHUB_SHA")."
+      - name: Write the notes
+        id: notes
         env:
-          GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}
-          VERSION: ${{ steps.version.outputs.version }}
           TAG: ${{ steps.version.outputs.tag }}
         run: |
           set -euo pipefail
-          # The last release before this commit, whether or not this one is tagged yet.
-          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$GITHUB_SHA^" 2> /dev/null || true)"
+          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2> /dev/null || true)"
+          changes="$(git log --no-merges --format='- %s' -n 80 ${previous:+"$previous..HEAD"} | grep -v '^- Publish v' || true)"
           {
-              if [ -n "$NOTES" ]; then printf '%s\n\n' "$NOTES"; fi
-              if [ -n "$previous" ]; then
-                  echo "### Changes"
-                  echo
-                  git log --no-merges --format='- %s' "$previous..$GITHUB_SHA" | grep -v '^- Publish v' || true
-                  echo
-                  echo "**Full Changelog**: https://github.com/$GITHUB_REPOSITORY/compare/$previous...$TAG"
-              fi
+              [ -z "$NOTES" ] || printf '%s\n\n' "$NOTES"
+              printf '### Changes\n\n%s\n' "$changes"
+              [ -z "$previous" ] \
+                  || printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$previous" "$TAG"
           } > "$RUNNER_TEMP/notes.md"
-          if ! git rev-parse -q --verify "refs/tags/$TAG" > /dev/null; then
-              git config user.name "github-actions[bot]"
-              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git tag -a "$TAG" -m "Version $VERSION" "$GITHUB_SHA"
-              git push origin "refs/tags/$TAG"
-          fi
-          gh release view "$TAG" > /dev/null 2>&1 \
-              || gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          {
+              [ -z "$NOTES" ] || printf '%s\n\n' "$NOTES"
+              printf '%s\n' "$changes"
+          } > "$RUNNER_TEMP/what-to-test.txt"
+          output() {
+              local delimiter
+              delimiter="TEXT_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+              printf '%s<<%s\n%s\n%s\n' "$1" "$delimiter" "$(cat "$2")" "$delimiter" >> "$GITHUB_OUTPUT"
+          }
+          output notes "$RUNNER_TEMP/notes.md"
+          output what_to_test "$RUNNER_TEMP/what-to-test.txt"
+          cat "$RUNNER_TEMP/notes.md"
 
   xcode-cloud:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 150
+    permissions:
+      contents: write
     outputs:
-      build: ${{ steps.find.outputs.build }}
+      build: ${{ steps.build.outputs.build }}
+      run_id: ${{ steps.build.outputs.run_id }}
     steps:
       - uses: actions/checkout@v4
-      - name: Find the iPhone build Xcode Cloud started
-        id: find
+      # A new tag per attempt, so that re-running this job starts a new build.
+      - name: Start Xcode Cloud with a temporary tag
+        id: tag
         env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-          COMMIT: ${{ needs.prepare.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
-          run="$(python3 scripts/asc.py xcode-cloud-find --workflow "$XCODE_CLOUD_WORKFLOW" \
-              --tag "$TAG" --commit "$COMMIT" --start-after 600 --wait 1800)"
-          echo "$run"
-          echo "build=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["number"])' <<< "$run")" >> "$GITHUB_OUTPUT"
+          tag="ci/v$VERSION/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Tagged $GITHUB_SHA $tag."
+      - name: Wait for Xcode Cloud
+        id: build
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: python3 scripts/asc.py cloud-build --tag "$TAG" --version "$VERSION"
+      - name: Remove the temporary tag
+        if: always() && steps.tag.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" --silent \
+              || echo "::warning::Could not delete the tag $TAG; delete it by hand."
+
+  # Apart from the build, so that re-running it alone downloads the file again.
+  ad-hoc:
+    needs: xcode-cloud
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the Ad Hoc IPA from Xcode Cloud
+        env:
+          RUN_ID: ${{ needs.xcode-cloud.outputs.run_id }}
+        run: python3 scripts/asc.py cloud-files --run-id "$RUN_ID" --directory "$RUNNER_TEMP/ios"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: ${{ runner.temp }}/ios/Better.YouTube.ipa
+          if-no-files-found: error
+
+  testflight:
+    needs: [prepare, xcode-cloud]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hand the build to the testers and to its notarization version
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD: ${{ needs.xcode-cloud.outputs.build }}
+          WHAT_TO_TEST: ${{ needs.prepare.outputs.what_to_test }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$WHAT_TO_TEST" > "$RUNNER_TEMP/what-to-test.txt"
+          python3 scripts/asc.py testflight --version "$VERSION" --build "$BUILD" \
+              --what-to-test "$RUNNER_TEMP/what-to-test.txt" --notarization
 
   mac:
     needs: [prepare, xcode-cloud]
@@ -170,8 +217,6 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.prepare.outputs.tag }}
       - name: Build, sign and notarize the Mac app
         env:
           BY_MAC_CERT_P12: ${{ secrets.BY_MAC_CERT_P12 }}
@@ -191,9 +236,13 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [prepare, xcode-cloud, mac]
+    needs: [prepare, xcode-cloud, ad-hoc, mac]
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      # commit-to-main.sh asks GitHub Pages for a build.
+      pages: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -201,38 +250,23 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
-          name: mac
-          path: ${{ runner.temp }}/mac
-      - name: Wait for the iPhone build
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-          COMMIT: ${{ needs.prepare.outputs.commit }}
-        run: |
-          python3 scripts/asc.py xcode-cloud-wait --workflow "$XCODE_CLOUD_WORKFLOW" \
-              --tag "$TAG" --commit "$COMMIT" --timeout 9000
-      - name: Check the Ad Hoc IPA arrived
+          path: ${{ runner.temp }}/files
+      - name: Tag and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.prepare.outputs.tag }}
+          NOTES: ${{ needs.prepare.outputs.notes }}
         run: |
           set -euo pipefail
-          for _ in 1 2 3 4 5 6 7 8 9 10; do
-              if grep -qx 'Better.YouTube.ipa' <<< "$(gh release view "$TAG" --json assets --jq '.assets[].name')"; then
-                  echo "Better.YouTube.ipa is on $TAG."
-                  exit 0
-              fi
-              sleep 30
-          done
-          echo "::error::Xcode Cloud built $TAG but attached no Better.YouTube.ipa. Its log (ci_post_xcodebuild.sh) says why: no BY_GITHUB_TOKEN secret, or no registered device for the Ad Hoc export. Fix it, Rebuild in Xcode Cloud, then re-run this job."
-          exit 1
-      - name: Publish the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          set -euo pipefail
-          gh release upload "$TAG" "$RUNNER_TEMP/mac/Better.YouTube-macOS.zip" --clobber
-          gh release edit "$TAG" --draft=false --latest
+          files=("$RUNNER_TEMP/files/ios/Better.YouTube.ipa" "$RUNNER_TEMP/files/mac/Better.YouTube-macOS.zip")
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+              gh release upload "$TAG" "${files[@]}" --clobber
+          else
+              # The tag is made here, on the commit that was built.
+              gh release create "$TAG" "${files[@]}" --target "$GITHUB_SHA" --title "$TAG" \
+                  --notes-file "$RUNNER_TEMP/notes.md" --latest
+          fi
       - name: Offer it to the Macs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -240,7 +274,7 @@ jobs:
         run: |
           set -euo pipefail
           # After the release is public: Sparkle downloads from its URL as soon as it reads the feed.
-          python3 scripts/appcast.py --item "$RUNNER_TEMP/mac/appcast-item.json" --tag "$TAG"
+          python3 scripts/appcast.py --item "$RUNNER_TEMP/files/mac/appcast-item.json" --tag "$TAG"
           scripts/commit-to-main.sh "Publish $TAG in the Mac appcast" docs/appcast.xml
       - name: Summary
         env:
@@ -252,7 +286,7 @@ jobs:
               echo "### $TAG published ($VERSION, build $BUILD)"
               echo
               echo "- Mac: \`Better.YouTube-macOS.zip\`, notarized, offered by Sparkle"
-              echo "- iPhone/iPad: build $BUILD on TestFlight; \`Better.YouTube.ipa\` (Ad Hoc) on the release"
-              echo "- AltStore PAL: submit $VERSION for notarization in App Store Connect; it is listed once Apple accepts it"
+              echo "- iPhone and iPad: \`Better.YouTube.ipa\` (Ad Hoc) on the release; build $BUILD on TestFlight"
+              echo "- AltStore PAL: in App Store Connect, submit iOS $VERSION for notarization; it is listed once Apple accepts it"
               echo "- https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
           } >> "$GITHUB_STEP_SUMMARY"
