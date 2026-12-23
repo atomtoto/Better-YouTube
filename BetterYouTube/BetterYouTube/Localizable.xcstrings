@@ -7521,6 +7521,22 @@
         }
       }
     },
+    "Remove this download?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer ce téléchargement ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar esta descarga?"
+          }
+        }
+      }
+    },
     "Removed from %@." : {
       "localizations" : {
         "fr" : {
@@ -9400,6 +9416,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A los archivos descargados les falta una pista de vídeo o de audio."
+          }
+        }
+      }
+    },
+    "The file goes from this device. You can download the video again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier est retiré de cet appareil. Tu pourras télécharger la vidéo à nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo se va de este dispositivo. Podrás volver a descargar el vídeo."
           }
         }
       }

@@ -732,6 +732,7 @@ private struct PlayerDownloadPill: View {
     let video: Video
     @ObservedObject var store: DownloadStore
     @ObservedObject var manager: DownloadManager
+    @State private var confirmsRemoval = false
 
     // One pill whose face follows the state, rather than a different pill per state: a tap
     // changes the state, and a pill replaced in the same update would lose its feedback.
@@ -745,11 +746,22 @@ private struct PlayerDownloadPill: View {
         ) {
             switch state {
             case .none: manager.download(video)
-            case .ready: manager.remove(video.id)
+            // "Downloaded" says where the video is, not that a tap deletes it.
+            case .ready: confirmsRemoval = true
             case .failed: manager.retry(video.id)
             case .paused: manager.resume(video.id)
             case .some: manager.pause(video.id)
             }
+        }
+        .confirmationDialog(
+            "Remove this download?",
+            isPresented: $confirmsRemoval,
+            titleVisibility: .visible
+        ) {
+            Button("Remove Download", role: .destructive) { manager.remove(video.id) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The file goes from this device. You can download the video again.")
         }
     }
 
