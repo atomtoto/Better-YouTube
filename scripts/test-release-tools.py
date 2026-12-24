@@ -246,12 +246,17 @@ class AppStoreConnectCommands(unittest.TestCase):
             "number": 58, "executionProgress": "COMPLETE", "completionStatus": "SUCCEEDED"}}}
         answers[("GET", "/v1/ciBuildRuns/r1/actions")] = {"data": [{"type": "ciBuildActions", "id": "a1", "attributes": {
             "name": "Archive - iOS", "actionType": "ARCHIVE", "completionStatus": "SUCCEEDED"}}]}
-        answers[("GET", "/v1/ciBuildRuns/r1/builds")] = ios_build(version=version)
+        answers[("GET", "/v1/ciBuildRuns/r1/builds")] = {"data": [{"type": "builds", "id": "b58"}]}
+        answers[("GET", "/v1/builds")] = ios_build(version=version)
         self.call(asc.command_cloud_build, tag="ci/v1.6/1-1", version="1.6", start_timeout=60, timeout=60)
 
     def test_cloud_build_follows_the_build_of_its_tag(self):
         self.cloud_build()
         self.assertEqual(self.outputs(), {"run_id": "r1", "build": "58"})
+        asked = {path: query for _, path, query, _ in self.fake.requests}
+        # With an include, the run's list comes back without the builds' attributes.
+        self.assertNotIn("include", asked["/v1/ciBuildRuns/r1/builds"])
+        self.assertEqual(asked["/v1/builds"]["filter[id]"], ["b58"])
 
     def test_cloud_build_refuses_another_version(self):
         with self.assertRaisesRegex(asc.ApiError, "ci_post_clone"):

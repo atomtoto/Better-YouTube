@@ -403,7 +403,13 @@ def uploaded_build(client, run_id, timeout=600):
     """(build number, version) of the iOS build an Xcode Cloud build uploaded, or None."""
     deadline = time.time() + timeout
     while True:
-        payload = client.get(f"/v1/ciBuildRuns/{run_id}/builds", {"include": "preReleaseVersion", "limit": 50}) or {}
+        # The run's list only serves to name its builds: asked there to include their version too,
+        # App Store Connect hands them back stripped of every attribute. /v1/builds tells the rest.
+        listed = (client.get(f"/v1/ciBuildRuns/{run_id}/builds", {"limit": 50}) or {}).get("data") or []
+        payload = {}
+        if listed:
+            payload = client.get("/v1/builds", {"filter[id]": ",".join(build["id"] for build in listed),
+                                                "include": "preReleaseVersion", "limit": 50}) or {}
         trains = {item["id"]: attributes(item) for item in payload.get("included") or []
                   if item.get("type") == "preReleaseVersions"}
         for build in payload.get("data") or []:
