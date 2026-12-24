@@ -362,13 +362,15 @@ private struct YouTubeLinksSection: View {
     }
 }
 
-/// A bug report, an idea, a few kind words — sent from a form of its own.
+/// A bug report, an idea, a few kind words — sent from a form of its own — and the page to
+/// support the app.
 ///
-/// On a phone the form is pushed onto the stack like any other settings screen. The Mac's
-/// Settings window has no stack in its detail column, so there the form opens in a sheet.
+/// On a phone each is pushed onto the stack like any other settings screen. The Mac's
+/// Settings window has no stack in its detail column, so there they open in a sheet.
 private struct FeedbackSection: View {
     #if os(macOS)
     @State private var showsFeedback = false
+    @State private var showsSupport = false
     #endif
 
     var body: some View {
@@ -377,11 +379,19 @@ private struct FeedbackSection: View {
             LabeledContent("Feedback") {
                 Button("Send Feedback…") { showsFeedback = true }
             }
+            LabeledContent("Support Better YouTube") {
+                Button("How to Help…") { showsSupport = true }
+            }
             #else
             NavigationLink {
                 FeedbackView()
             } label: {
                 Label("Send Feedback", systemImage: "text.bubble")
+            }
+            NavigationLink {
+                SupportView()
+            } label: {
+                Label("Support Better YouTube", systemImage: "heart")
             }
             #endif
         }
@@ -392,6 +402,17 @@ private struct FeedbackSection: View {
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Done") { showsFeedback = false }
+                        }
+                    }
+            }
+            .frame(minWidth: 440, idealWidth: 520, minHeight: 480, idealHeight: 560)
+        }
+        .sheet(isPresented: $showsSupport) {
+            NavigationStack {
+                SupportView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsSupport = false }
                         }
                     }
             }

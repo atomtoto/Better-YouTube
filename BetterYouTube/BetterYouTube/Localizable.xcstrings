@@ -4312,6 +4312,22 @@
         }
       }
     },
+    "How to Help…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment aider…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo ayudar…"
+          }
+        }
+      }
+    },
     "https://…" : {
       "localizations" : {
         "fr" : {
@@ -9073,6 +9089,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sugerencias de YouTube"
+          }
+        }
+      }
+    },
+    "Support Better YouTube" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soutenir Better YouTube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apoyar Better YouTube"
           }
         }
       }
