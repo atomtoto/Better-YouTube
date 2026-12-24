@@ -12,5 +12,14 @@
 		<description>New versions of Better YouTube for Mac.</description>
 		<language>en</language>
 		<!-- The next release goes directly below this line. -->
+		<item>
+			<title>Version 1.6</title>
+			<pubDate>Thu, 24 Dec 2026 22:36:31 +0000</pubDate>
+			<sparkle:version>21</sparkle:version>
+			<sparkle:shortVersionString>1.6</sparkle:shortVersionString>
+			<sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+			<sparkle:releaseNotesLink>https://github.com/atomtoto/Better-YouTube/releases/tag/v1.6</sparkle:releaseNotesLink>
+			<enclosure url="https://github.com/atomtoto/Better-YouTube/releases/download/v1.6/Better.YouTube-macOS.zip" sparkle:edSignature="o6iXFNvW9TSBDYF8bMjc+eGRfmqiHlwVPfD2wLjQwUir6jfzEHXlGos5Se1uEwhhtIUq7BmGNTXST6mHFd37CA==" length="13900515" type="application/octet-stream" />
+		</item>
 	</channel>
 </rss>
