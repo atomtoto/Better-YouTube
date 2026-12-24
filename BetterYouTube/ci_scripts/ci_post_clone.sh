@@ -8,11 +8,12 @@
 #     for, the last v* tag with its minor number + 1 (scripts/next-version.sh);
 #   - every build carries Xcode Cloud's own build number, the one App Store Connect shows.
 #
-# Only the project file of this throwaway clone is rewritten: nothing is committed, and no version
-# is ever bumped by hand.
+# Only the project file of this throwaway clone is rewritten: nothing is committed. Xcode Cloud only
+# looks for ci_scripts/ next to the Xcode project: anywhere else none of these scripts run, and the
+# build goes out with whatever version the project file says.
 set -eu
 
-repository="${CI_PRIMARY_REPOSITORY_PATH:-$(cd "$(dirname "$0")/.." && pwd)}"
+repository="${CI_PRIMARY_REPOSITORY_PATH:-$(cd "$(dirname "$0")/../.." && pwd)}"
 cd "$repository"
 project="BetterYouTube/BetterYouTube.xcodeproj/project.pbxproj"
 

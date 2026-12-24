@@ -8,7 +8,7 @@
 # (isFreeProvisioningTeam). An unknown team, or none, gives NO: the build any account can sign.
 #
 # A CI runner has no Xcode preferences to remember anything — Xcode Cloud runs this through
-# ci_scripts/ci_pre_xcodebuild.sh — and what such a runner signs comes from an App Store Connect
+# BetterYouTube/ci_scripts/ci_pre_xcodebuild.sh — and what such a runner signs comes from an App Store Connect
 # record, which takes a paid membership: the only kind that can sign iCloud. So there the answer is
 # YES; on a developer's machine it is NO until the preferences name the team. BY_SIGNING_ICLOUD=YES
 # or =NO settles it anywhere, for a workflow that has to say otherwise.

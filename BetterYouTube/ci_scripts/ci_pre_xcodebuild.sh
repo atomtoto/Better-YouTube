@@ -5,9 +5,9 @@
 # paid team — so the answer there is YES; BY_SIGNING_ICLOUD=NO in a workflow's environment turns it
 # off for a build that must not have it.
 #
-# Xcode Cloud runs this from ci_scripts/ at the root of the repository it checked out, before the
-# build starts and whatever the scheme's own pre-action does.
+# Xcode Cloud runs this from ci_scripts/, next to the Xcode project — the only place it looks —
+# before the build starts and whatever the scheme's own pre-action does.
 set -eu
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="${CI_PRIMARY_REPOSITORY_PATH:-$(cd "$(dirname "$0")/../.." && pwd)}"
 sh "$root/scripts/detect-signing.sh"

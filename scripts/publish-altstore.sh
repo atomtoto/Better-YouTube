@@ -92,37 +92,54 @@ mkdir -p "$work"
 started=$SECONDS
 requested=false
 download_url=""
+failed_at=""  # when the failure a new request is meant to replace was recorded
+note=""
+request_processing() {
+    requested=true
+    curl -fsS -X POST -H 'Content-Type: application/json' \
+        --data "{\"adpID\": \"$adp_id\"}" "$altstore_api" > /dev/null
+}
 while :; do
     code="$(curl -sS -o "$work/adp.json" -w '%{http_code}' "$altstore_api/$adp_id" || echo 000)"
     status="unknown"
     if [ "$code" = 200 ]; then
-        pair="$(python3 - "$work/adp.json" <<'PY'
+        fields="$(python3 - "$work/adp.json" <<'PY'
 import json, sys
 entry = json.load(open(sys.argv[1]))
-print(f"{entry.get('status') or 'unknown'}\t{entry.get('downloadURL') or ''}")
+for key in ("status", "downloadURL", "updated", "note"):
+    print(" ".join(str(entry.get(key) or "").split()))
 PY
 )"
-        status="${pair%%$'\t'*}"
-        download_url="${pair#*$'\t'}"
+        { read -r status; read -r download_url; read -r updated; read -r note; } <<< "$fields" || true
+        status="${status:-unknown}"
         [ -z "$download_url" ] || break
         case "$status" in
             *fail*|*Fail*|*FAIL*|*error*|*Error*|*ERROR*)
-                echo "AltStore could not process package $adp_id: $status" >&2
-                exit 1
+                failure="AltStore could not process package $adp_id: $status${note:+. $note}"
+                if ! "$requested"; then
+                    # AltStore keeps a failure on record: only a new request clears it, once what
+                    # it complained about is fixed. Wait for the answer, so a run that still
+                    # fails says so.
+                    echo "$failure"
+                    echo "Asking AltStore to process it again."
+                    failed_at="$updated"
+                    request_processing || { echo "$failure" >&2; exit 1; }
+                    [ "$wait_seconds" -ge 300 ] || wait_seconds=$((SECONDS - started + 300))
+                elif [ "$updated" != "$failed_at" ] || [ $((SECONDS - started)) -ge "$wait_seconds" ]; then
+                    echo "$failure" >&2
+                    exit 1
+                fi
                 ;;
         esac
     elif [ "$code" = 404 ] && ! "$requested"; then
         echo "AltStore doesn't have package $adp_id yet: asking it to process it."
-        curl -fsS -X POST -H 'Content-Type: application/json' \
-            --data "{\"adpID\": \"$adp_id\"}" "$altstore_api" > /dev/null \
-            || echo "AltStore refused the request; the next run tries again." >&2
-        requested=true
+        request_processing || echo "AltStore refused the request; the next run tries again." >&2
         status="requested"
     fi
     if [ $((SECONDS - started)) -ge "$wait_seconds" ]; then
         finish "AltStore is still processing $version ($status); the next run publishes it." false
     fi
-    sleep 30
+    sleep "${BY_ADP_POLL_SECONDS:-30}"
 done
 
 echo "Downloading the package…"

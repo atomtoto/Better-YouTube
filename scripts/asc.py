@@ -19,7 +19,7 @@
         {version, state, created, adpId}, or null
 
 GitHub starts every Xcode Cloud build by pushing a temporary tag ci/v<version>/<run>, which
-ci_scripts/ci_post_clone.sh reads the version from. Credentials are an App Store Connect API key:
+BetterYouTube/ci_scripts/ci_post_clone.sh reads the version from. Credentials are an App Store Connect API key:
 BY_ASC_KEY_ID, BY_ASC_ISSUER, and the .p8 itself in BY_ASC_KEY_P8 or at BY_ASC_KEY_PATH. The app
 is the one docs/altstore-source.json lists (its marketplaceID is the app's Apple ID);
 BY_ASC_APP_ID overrides it. Builds go to every internal TestFlight group, or to those
@@ -622,7 +622,7 @@ def command_cloud_build(client, arguments):
                        "action must prepare it for TestFlight and App Store.")
     build, version = found
     if version != arguments.version:
-        raise ApiError(f"Xcode Cloud built {version}, not {arguments.version}: is ci_scripts/ci_post_clone.sh "
+        raise ApiError(f"Xcode Cloud built {version}, not {arguments.version}: is BetterYouTube/ci_scripts/ci_post_clone.sh "
                        "in this commit?")
     github_output("build", build)
     summary([f"### Xcode Cloud build {number}", "", f"- iOS {version} ({build}) uploaded to App Store Connect"])

@@ -334,7 +334,7 @@ class XcodeCloudPostClone(unittest.TestCase):
         project.parent.mkdir(parents=True)
         shutil.copy(ROOT / "BetterYouTube" / "BetterYouTube.xcodeproj" / "project.pbxproj", project)
         environment = dict(os.environ, CI_PRIMARY_REPOSITORY_PATH=str(folder), CI_TAG=tag, CI_BUILD_NUMBER="61")
-        result = subprocess.run(["sh", str(ROOT / "ci_scripts" / "ci_post_clone.sh")], env=environment,
+        result = subprocess.run(["sh", str(ROOT / "BetterYouTube" / "ci_scripts" / "ci_post_clone.sh")], env=environment,
                                 capture_output=True, text=True)
         return result, project.read_text()
 
@@ -348,6 +348,81 @@ class XcodeCloudPostClone(unittest.TestCase):
     def test_refuses_a_tag_without_a_version(self):
         result, _ = self.stamp("ci/vnext/987-2")
         self.assertEqual(result.returncode, 1)
+
+
+class XcodeCloudScripts(unittest.TestCase):
+    def test_sit_next_to_the_project_and_find_the_repository(self):
+        # Xcode Cloud silently skips a ci_scripts/ anywhere else, and runs the scripts from inside it.
+        folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        app = folder / "BetterYouTube"
+        project = app / "BetterYouTube.xcodeproj" / "project.pbxproj"
+        project.parent.mkdir(parents=True)
+        shutil.copy(ROOT / "BetterYouTube" / "BetterYouTube.xcodeproj" / "project.pbxproj", project)
+        shutil.copytree(ROOT / "BetterYouTube" / "ci_scripts", app / "ci_scripts")
+        shutil.copytree(SCRIPTS, folder / "scripts")
+        environment = {key: value for key, value in os.environ.items()
+                       if not key.startswith(("CI_", "BY_")) and key not in ("SRCROOT", "DEVELOPMENT_TEAM")}
+        environment.update(CI_TAG="ci/v9.8/1-1", CI_BUILD_NUMBER="7", BY_SIGNING_ICLOUD="YES")
+        for name in ("ci_post_clone.sh", "ci_pre_xcodebuild.sh", "ci_post_xcodebuild.sh"):
+            self.assertTrue(os.access(app / "ci_scripts" / name, os.X_OK), name)
+            subprocess.run(["./" + name], cwd=app / "ci_scripts", env=environment, check=True,
+                           capture_output=True, text=True)
+        self.assertIn("MARKETING_VERSION = 9.8;", project.read_text())
+        self.assertIn("BY_ICLOUD = YES", (app / "Config" / "Detected.xcconfig").read_text())
+
+
+class AltStorePackage(unittest.TestCase):
+    def publish(self, records):
+        """Runs publish-altstore.sh against an AltStore that answers each GET with the next record."""
+        folder = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        for name in ("scripts/publish-altstore.sh", "docs/altstore-source.json"):
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(ROOT / name, folder / name)
+        for index, record in enumerate(records):
+            (folder / f"record{index}.json").write_text(json.dumps(record))
+        tools = folder / "bin"
+        tools.mkdir()
+        (tools / "gh").write_text('#!/bin/sh\necho \'{"isDraft": false, "body": ""}\'\n')
+        (tools / "curl").write_text(f"""#!/bin/sh
+case "$*" in
+    *POST*) echo "$*" >> "{folder}/posts" ;;
+    *)
+        while [ $# -gt 0 ]; do [ "$1" = -o ] && into="$2"; shift; done
+        count=$(cat "{folder}/gets" 2> /dev/null || echo 0)
+        [ -f "{folder}/record$count.json" ] || count=$((count - 1))
+        cp "{folder}/record$count.json" "$into"
+        echo $((count + 1)) > "{folder}/gets"
+        printf 200
+        ;;
+esac
+""")
+        for tool in tools.iterdir():
+            tool.chmod(0o755)
+        environment = dict(os.environ, PATH=f"{tools}{os.pathsep}{os.environ['PATH']}", BY_ADP_POLL_SECONDS="0")
+        environment.pop("GITHUB_OUTPUT", None)
+        result = subprocess.run(["bash", str(folder / "scripts" / "publish-altstore.sh"),
+                                 "--version", "9.8", "--adp-id", "abc"], env=environment,
+                                capture_output=True, text=True, timeout=60)
+        posts = folder / "posts"
+        return result, posts.read_text().splitlines() if posts.exists() else []
+
+    def test_asks_again_after_a_failure_and_says_why_it_failed_again(self):
+        stale = {"status": "failure", "updated": "1", "note": "Sign the agreement."}
+        again = {"status": "failure", "updated": "2", "note": "Sign the new agreement."}
+        result, posts = self.publish([stale, stale, again])
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("Sign the new agreement.", result.stderr)
+        self.assertEqual(len(posts), 1)
+
+    def test_waits_for_the_new_attempt_before_calling_it(self):
+        stale = {"status": "failure", "updated": "1"}
+        result, posts = self.publish([stale, {"status": "processing", "updated": "2"},
+                                      {"status": "failure", "updated": "3", "note": "Broken package."}])
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("Broken package.", result.stderr)
+        self.assertEqual(len(posts), 1)
 
 
 class Appcast(unittest.TestCase):

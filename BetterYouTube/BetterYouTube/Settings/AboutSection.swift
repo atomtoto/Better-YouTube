@@ -12,7 +12,7 @@ struct AboutSection: View {
             Section("About") {
                 LabeledContent(
                     "Version",
-                    value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1"
+                    value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.6"
                 )
                 Text("An unofficial client built on the public YouTube Data API v3. Not affiliated with YouTube or Google.")
                     .font(.footnote)

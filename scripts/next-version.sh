@@ -1,6 +1,6 @@
 #!/bin/bash
-# Prints a version worked out from the release tags (v1.5, v1.6.1…), which are the only place a
-# version is written down: nothing in the project is bumped by hand.
+# Prints a version worked out from the release tags (v1.5, v1.6.1…), which decide the version of
+# every build CI makes: the one in the project file only shows in builds made by hand.
 #
 #   scripts/next-version.sh             # the version main is heading for: the last tag, minor + 1
 #   scripts/next-version.sh patch       # 1.6 → 1.6.1

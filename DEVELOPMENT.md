@@ -31,9 +31,9 @@ Before every build, both schemes run `scripts/detect-signing.sh`, which writes w
 free to `Config/Detected.xcconfig`; `Config/Signing.xcconfig` then picks the entitlements
 (`*-PersonalTeam`, `*-iCloud`, or the full iOS file with CarPlay). A runner has no Xcode preferences
 to read, so there the answer is yes — Xcode Cloud runs the same script from
-`ci_scripts/ci_pre_xcodebuild.sh`, and what a runner signs comes from an App Store Connect record,
+`BetterYouTube/ci_scripts/ci_pre_xcodebuild.sh`, and what a runner signs comes from an App Store Connect record,
 a paid team — and `BY_SIGNING_ICLOUD=NO` in a workflow's environment turns it off for a build that
-must not have iCloud. `ci_scripts/ci_post_xcodebuild.sh` refuses a TestFlight build that came back
+must not have iCloud. `ci_post_xcodebuild.sh`, next to it, refuses a TestFlight build that came back
 without the container, without push for production, or signed for development. The Watch app and the tests follow `BY_BUNDLE_ID`;
 on devices the iPhone and the Watch ship under the App Store record's identifier instead
 (`BY_DEVICE_BUNDLE_ID`), and the Watch app's `WKCompanionAppBundleIdentifier` follows it, so the two
@@ -119,7 +119,10 @@ Every Mac variant keeps the App Sandbox entitlements.
 
 Xcode Cloud builds, signs and uploads the iPhone app; GitHub picks the version, starts Xcode Cloud,
 builds the Mac app and does the rest through the App Store Connect API (`scripts/asc.py`). The tags
-are the only place a version is written: nothing in the project is bumped.
+decide the version: CI stamps it on every build, and the one in the project file only shows in builds
+made by hand. Xcode Cloud only runs `ci_scripts/` from next to the Xcode project
+(`BetterYouTube/ci_scripts`): anywhere else the scripts are silently skipped, the build keeps the
+project's version, and Apple refuses it once that version has been accepted.
 
 - **TestFlight** (internal testers): Actions → TestFlight → Run workflow, from `main` or another
   branch (`gh workflow run testflight.yml`). The build carries the version `main` is heading for,
