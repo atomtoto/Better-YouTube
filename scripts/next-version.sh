@@ -1,6 +1,6 @@
 #!/bin/bash
-# Prints a version worked out from the release tags (v1.5, v1.6.1…), which decide the version of
-# every build CI makes: the one in the project file only shows in builds made by hand.
+# Prints a version worked out from the release tags (v1.5, v1.6.1…): the one in the project file only
+# shows in builds made by hand.
 #
 #   scripts/next-version.sh             # the version main is heading for: the last tag, minor + 1
 #   scripts/next-version.sh patch       # 1.6 → 1.6.1
@@ -8,9 +8,9 @@
 #   scripts/next-version.sh major       # 1.6 → 2.0
 #   scripts/next-version.sh --current   # the last tag itself
 #
-# The Release workflow tags what this prints. TestFlight builds of main carry the minor bump, so
-# they belong to the version being prepared: Apple takes no new build for a version it already
-# accepted.
+# It serves the builds Xcode Cloud starts without GitHub (ci_post_clone.sh), which carry the version
+# being prepared: Apple takes no new build for a version it already accepted. The Release and
+# TestFlight workflows count the same way, from the last version Apple approved if it is higher.
 set -euo pipefail
 
 bump="${1:-minor}"

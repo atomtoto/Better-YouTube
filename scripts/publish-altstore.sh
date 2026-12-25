@@ -2,15 +2,14 @@
 # Publishes on AltStore PAL the iPhone build Apple notarized: downloads its Alternative Distribution
 # Package (ADP) from AltStore, attaches its files to the version's GitHub release, and lists the
 # version in docs/altstore-source.json, which the caller commits. The AltStore PAL workflow runs
-# it every hour: until Apple accepts a version the source doesn't list yet, it does nothing.
+# it every hour on the newest version Apple accepted: once the source lists it, it does nothing.
 #
-#   scripts/publish-altstore.sh                              # the newest version Apple accepted
 #   scripts/publish-altstore.sh --version 1.6 --adp-id <id>  # the ID App Store Connect shows
 #   --wait <seconds>   wait that long for AltStore to process the package (default: no wait)
 #   --dry-run          download and check, upload nothing; the source is written under build/
 #
-# Without --adp-id it asks App Store Connect (scripts/asc.py, the BY_ASC_* key). It needs gh with
-# write access to the releases. The notes come from the GitHub release, edited or not.
+# It needs gh with write access to the releases. The notes come from the GitHub release, edited or
+# not.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,7 +18,7 @@ repository="atomtoto/Better-YouTube"
 altstore_api="https://api.altstore.io/adps"
 
 usage() {
-    echo "Usage: scripts/publish-altstore.sh [--version <version> --adp-id <id>] [--wait <seconds>] [--dry-run]" >&2
+    echo "Usage: scripts/publish-altstore.sh --version <version> --adp-id <id> [--wait <seconds>] [--dry-run]" >&2
 }
 
 version=""
@@ -41,10 +40,7 @@ while [ $# -gt 0 ]; do
         *) echo "Unknown option '$1'." >&2; usage; exit 2 ;;
     esac
 done
-if [ -n "$adp_id" ] && [ -z "$version" ]; then
-    echo "--adp-id needs --version: the release the package belongs to." >&2
-    exit 2
-fi
+if [ -z "$adp_id" ] || [ -z "$version" ]; then usage; exit 2; fi
 
 # Tells the workflow what happened, and stops here: nothing to do is not a failure.
 finish() {
@@ -56,13 +52,6 @@ finish() {
     exit 0
 }
 
-# --- Which version --------------------------------------------------------------------------
-if [ -z "$adp_id" ]; then
-    found="$(python3 "$root/scripts/asc.py" adp ${version:+--version "$version"})"
-    [ "$found" != null ] || finish "Apple has not accepted a version for alternative distribution yet." false
-    version="$(printf '%s' "$found" | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])')"
-    adp_id="$(printf '%s' "$found" | python3 -c 'import json, sys; print(json.load(sys.stdin)["adpId"])')"
-fi
 tag="v$version"
 echo "Version $version, package $adp_id."
 

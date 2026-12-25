@@ -1,10 +1,9 @@
 name: TestFlight
 
 # Sends the iPhone app to TestFlight's internal testers: Actions → TestFlight → Run workflow (from
-# main, or another branch), or `gh workflow run testflight.yml`. GitHub picks the version — the one
-# main is heading for, the last release with its minor number + 1 — and starts Xcode Cloud with a
-# temporary tag, ci/v<version>/<run>; Xcode Cloud numbers, builds, signs and uploads the app; GitHub
-# then writes What to Test and hands the build to the testers (DEVELOPMENT.md → Releases).
+# main, or another branch), or `gh workflow run testflight.yml`. The version is the one main is
+# heading for, the last release with its minor number + 1. The steps come from
+# https://github.com/atomtoto/Atom-Shared#releases (DEVELOPMENT.md → Releases).
 
 on:
   workflow_dispatch:
@@ -22,99 +21,16 @@ concurrency:
   group: apple-builds
   cancel-in-progress: false
 
-env:
-  BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
-  BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
-  BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
-  BY_TESTFLIGHT_GROUPS: ${{ vars.BY_TESTFLIGHT_GROUPS }}
-
 jobs:
-  prepare:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      what_to_test: ${{ steps.notes.outputs.what_to_test }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Check App Store Connect and Xcode Cloud
-        run: python3 scripts/asc.py check
-      - name: Choose the version
-        id: version
-        run: |
-          set -euo pipefail
-          version="$(scripts/next-version.sh minor)"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "TestFlight gets $version."
-      - name: Write What to Test
-        id: notes
-        env:
-          WHAT_TO_TEST: ${{ inputs.what_to_test }}
-        run: |
-          set -euo pipefail
-          if [ -n "$WHAT_TO_TEST" ]; then
-              text="$WHAT_TO_TEST"
-          else
-              previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2> /dev/null || true)"
-              text="$(git log --no-merges --format='- %s' -n 60 ${previous:+"$previous..HEAD"} | grep -v '^- Publish v' || true)"
-              [ -n "$text" ] || text="- No change since $previous."
-          fi
-          delimiter="TEXT_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
-          printf 'what_to_test<<%s\n%s\n%s\n' "$delimiter" "$text" "$delimiter" >> "$GITHUB_OUTPUT"
-          printf 'What to Test:\n%s\n' "$text"
-
-  xcode-cloud:
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
+  testflight:
     permissions:
       contents: write
-    outputs:
-      build: ${{ steps.build.outputs.build }}
-    steps:
-      - uses: actions/checkout@v4
-      # A new tag per attempt, so that re-running this job starts a new build.
-      - name: Start Xcode Cloud with a temporary tag
-        id: tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          set -euo pipefail
-          tag="ci/v$VERSION/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "Tagged $GITHUB_SHA $tag."
-      - name: Wait for Xcode Cloud
-        id: build
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: python3 scripts/asc.py cloud-build --tag "$TAG" --version "$VERSION"
-      - name: Remove the temporary tag
-        if: always() && steps.tag.outputs.tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" --silent \
-              || echo "::warning::Could not delete the tag $TAG; delete it by hand."
-
-  testers:
-    needs: [prepare, xcode-cloud]
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@v4
-      - name: Hand the build to the internal testers
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          BUILD: ${{ needs.xcode-cloud.outputs.build }}
-          WHAT_TO_TEST: ${{ needs.prepare.outputs.what_to_test }}
-        run: |
-          set -euo pipefail
-          printf '%s\n' "$WHAT_TO_TEST" > "$RUNNER_TEMP/what-to-test.txt"
-          python3 scripts/asc.py testflight --version "$VERSION" --build "$BUILD" \
-              --what-to-test "$RUNNER_TEMP/what-to-test.txt"
+    uses: atomtoto/Atom-Shared/.github/workflows/apple-testflight.yml@main
+    with:
+      bundle_id: atomtoto.BetterYouTube
+      what_to_test: ${{ inputs.what_to_test }}
+      internal_groups: ${{ vars.BY_TESTFLIGHT_GROUPS }}
+    secrets:
+      key_id: ${{ secrets.BY_ASC_KEY_ID }}
+      issuer_id: ${{ secrets.BY_ASC_ISSUER }}
+      private_key: ${{ secrets.BY_ASC_KEY_P8 }}

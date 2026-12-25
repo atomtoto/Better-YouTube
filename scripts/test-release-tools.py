@@ -1,18 +1,13 @@
 #!/usr/bin/env python3
-"""Tests for the release tools that run outside Xcode: the version worked out from tags, the App
-Store Connect token and calls (against a fake server), the version Xcode Cloud stamps, the appcast
-entry, the entitlements read from a signed binary and the profile the Mac app is signed with.
+"""Tests for the release tools that run outside Xcode: the version worked out from tags, the version
+Xcode Cloud stamps, the AltStore package, the appcast entry, the entitlements read from a signed
+binary and the profile the Mac app is signed with.
 
     python3 scripts/test-release-tools.py
 """
 
-import argparse
-import base64
-import contextlib
 import datetime
-import http.server
 import importlib.util
-import io
 import json
 import os
 import pathlib
@@ -22,12 +17,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
-import threading
-import time
 import unittest
-import urllib.parse
-import zipfile
-from unittest import mock
 
 SCRIPTS = pathlib.Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
@@ -40,7 +30,6 @@ def load(name, filename):
     return module
 
 
-asc = load("asc", "asc.py")
 entry = load("altstore_entry", "altstore-entry.py")
 mac_profile = load("mac_profile", "mac-profile.py")
 
@@ -83,252 +72,6 @@ class NextVersion(unittest.TestCase):
     def test_refuses_anything_else(self):
         result = run("bash", "scripts/next-version.sh", "1.7", cwd=self.repository([]), check=False)
         self.assertEqual(result.returncode, 2)
-
-
-class AppStoreConnectToken(unittest.TestCase):
-    def test_token_verifies_with_the_public_key(self):
-        folder = pathlib.Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, folder)
-        key, public = folder / "key.p8", folder / "public.pem"
-        run("openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", str(key))
-        run("openssl", "pkey", "-in", str(key), "-pubout", "-out", str(public))
-
-        token = asc.token("ABC123", "issuer", key, now=1000)
-        header, payload, signature = token.split(".")
-        decode = lambda part: base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))
-        self.assertEqual(json.loads(decode(header)), {"alg": "ES256", "kid": "ABC123", "typ": "JWT"})
-        self.assertEqual(json.loads(decode(payload)),
-                         {"iss": "issuer", "iat": 1000, "exp": 1900, "aud": "appstoreconnect-v1"})
-
-        raw = decode(signature)
-        self.assertEqual(len(raw), 64)
-
-        def integer(value):
-            data = value.to_bytes(33, "big").lstrip(b"\0")
-            data = b"\0" + data if data[0] & 0x80 else data
-            return b"\x02" + bytes([len(data)]) + data
-
-        body = integer(int.from_bytes(raw[:32], "big")) + integer(int.from_bytes(raw[32:], "big"))
-        (folder / "signature").write_bytes(b"\x30" + bytes([len(body)]) + body)
-        (folder / "message").write_text(f"{header}.{payload}")
-        result = run("openssl", "dgst", "-sha256", "-verify", str(public), "-signature",
-                     str(folder / "signature"), str(folder / "message"), check=False)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    def test_der_with_short_integers(self):
-        der = bytes([0x30, 6, 0x02, 1, 5, 0x02, 1, 7])
-        self.assertEqual(asc.der_to_raw(der), (5).to_bytes(32, "big") + (7).to_bytes(32, "big"))
-
-
-class FakeAppStoreConnect:
-    """A local server answering the App Store Connect calls asc.py makes, from canned answers, and
-    noting every request."""
-
-    def __init__(self, test):
-        self.answers = {}
-        self.requests = []
-        fake = self
-
-        class Handler(http.server.BaseHTTPRequestHandler):
-            def log_message(self, *arguments):
-                pass
-
-            def answer(self):
-                path, _, query = self.path.partition("?")
-                length = int(self.headers.get("Content-Length") or 0)
-                body = json.loads(self.rfile.read(length)) if length else None
-                fake.requests.append((self.command, path, urllib.parse.parse_qs(query), body))
-                found = fake.answers.get((self.command, path))
-                if found is None:
-                    self.send_response(404)
-                    self.end_headers()
-                    return
-                status, payload = found if isinstance(found, tuple) else (200, found)
-                data = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
-                self.send_response(status)
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-
-            do_GET = do_POST = do_PATCH = do_DELETE = answer
-
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        test.addCleanup(self.server.server_close)
-        test.addCleanup(self.server.shutdown)
-        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
-
-        folder = pathlib.Path(tempfile.mkdtemp())
-        test.addCleanup(shutil.rmtree, folder)
-        key = folder / "key.p8"
-        run("openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", str(key))
-        self.output = folder / "github-output"
-        environment = {"BY_ASC_KEY_ID": "KEY", "BY_ASC_ISSUER": "issuer", "BY_ASC_KEY_PATH": str(key),
-                       "BY_ASC_APP_ID": "123", "GITHUB_OUTPUT": str(self.output), "BY_TESTFLIGHT_GROUPS": "",
-                       "no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"}
-        patch = mock.patch.dict(os.environ, environment)
-        patch.start()
-        test.addCleanup(patch.stop)
-        for name, value in (("API", self.url), ("time", mock.Mock(time=time.time, sleep=lambda _: None))):
-            patch = mock.patch.object(asc, name, value)
-            patch.start()
-            test.addCleanup(patch.stop)
-
-    def sent(self, method, path):
-        return [body for verb, where, _, body in self.requests if (verb, where) == (method, path)]
-
-
-def ios_build(identifier="b58", number="58", version="1.6", state="VALID"):
-    return {
-        "data": [{"type": "builds", "id": identifier,
-                  "attributes": {"version": number, "processingState": state},
-                  "relationships": {"preReleaseVersion": {"data": {"type": "preReleaseVersions", "id": "p1"}}}}],
-        "included": [{"type": "preReleaseVersions", "id": "p1", "attributes": {"platform": "IOS", "version": version}}],
-    }
-
-
-class AppStoreConnectCommands(unittest.TestCase):
-    def setUp(self):
-        self.fake = FakeAppStoreConnect(self)
-        self.fake.answers[("GET", "/v1/apps/123/ciProduct")] = {"data": {"type": "ciProducts", "id": "product"}}
-
-    def call(self, function, **arguments):
-        with contextlib.redirect_stdout(io.StringIO()):
-            function(asc.Client(), argparse.Namespace(**arguments))
-
-    def outputs(self):
-        lines = self.fake.output.read_text().splitlines() if self.fake.output.exists() else []
-        return dict(line.split("=", 1) for line in lines)
-
-    def workflow(self, audience="APP_STORE_ELIGIBLE", pattern="ci/"):
-        return {"data": [{"type": "ciWorkflows", "id": "w1", "attributes": {
-            "name": "GitHub", "isEnabled": True,
-            "tagStartCondition": {"source": {"isAllMatch": False, "patterns": [{"pattern": pattern, "isPrefix": True}]}},
-            "actions": [{"actionType": "ARCHIVE", "platform": "IOS", "buildDistributionAudience": audience}],
-        }}]}
-
-    def checked(self, workflow):
-        answers = self.fake.answers
-        answers[("GET", "/v1/apps/123")] = {"data": {"id": "123", "attributes": {"name": "Better YouTube"}}}
-        answers[("GET", "/v1/ciProducts/product/workflows")] = workflow
-        answers[("GET", "/v1/builds")] = {"data": [{"type": "builds", "id": "b", "attributes": {"version": "57"}}]}
-        answers[("GET", "/v1/ciProducts/product/buildRuns")] = {"data": [{"id": "r", "attributes": {"number": 57}}]}
-        answers[("GET", "/v1/betaGroups")] = {"data": [
-            {"type": "betaGroups", "id": "g1", "attributes": {"name": "Me", "isInternalGroup": True}}]}
-        self.call(asc.command_check, release=False)
-
-    def test_check_passes_with_the_workflow_github_starts(self):
-        self.checked(self.workflow())
-
-    def test_check_wants_the_build_prepared_for_the_app_store(self):
-        with self.assertRaisesRegex(asc.ApiError, "TestFlight and App Store"):
-            self.checked(self.workflow(audience="INTERNAL_ONLY"))
-
-    def test_check_wants_a_workflow_on_ci_tags(self):
-        with self.assertRaisesRegex(asc.ApiError, "beginning with ci/"):
-            self.checked(self.workflow(pattern="v"))
-
-    def cloud_build(self, version="1.6"):
-        answers = self.fake.answers
-        answers[("GET", "/v1/ciProducts/product/buildRuns")] = {
-            "data": [
-                {"type": "ciBuildRuns", "id": "r2", "attributes": {"number": 59},
-                 "relationships": {"sourceBranchOrTag": {"data": {"type": "scmGitReferences", "id": "t2"}}}},
-                {"type": "ciBuildRuns", "id": "r1", "attributes": {"number": 58},
-                 "relationships": {"sourceBranchOrTag": {"data": {"type": "scmGitReferences", "id": "t1"}}}},
-            ],
-            "included": [
-                {"type": "scmGitReferences", "id": "t2", "attributes": {"name": "ci/v1.6/2-1", "canonicalName": "refs/tags/ci/v1.6/2-1"}},
-                {"type": "scmGitReferences", "id": "t1", "attributes": {"name": "ci/v1.6/1-1", "canonicalName": "refs/tags/ci/v1.6/1-1"}},
-            ],
-        }
-        answers[("GET", "/v1/ciBuildRuns/r1")] = {"data": {"type": "ciBuildRuns", "id": "r1", "attributes": {
-            "number": 58, "executionProgress": "COMPLETE", "completionStatus": "SUCCEEDED"}}}
-        answers[("GET", "/v1/ciBuildRuns/r1/actions")] = {"data": [{"type": "ciBuildActions", "id": "a1", "attributes": {
-            "name": "Archive - iOS", "actionType": "ARCHIVE", "completionStatus": "SUCCEEDED"}}]}
-        answers[("GET", "/v1/ciBuildRuns/r1/builds")] = {"data": [{"type": "builds", "id": "b58"}]}
-        answers[("GET", "/v1/builds")] = ios_build(version=version)
-        self.call(asc.command_cloud_build, tag="ci/v1.6/1-1", version="1.6", start_timeout=60, timeout=60)
-
-    def test_cloud_build_follows_the_build_of_its_tag(self):
-        self.cloud_build()
-        self.assertEqual(self.outputs(), {"run_id": "r1", "build": "58"})
-        asked = {path: query for _, path, query, _ in self.fake.requests}
-        # With an include, the run's list comes back without the builds' attributes.
-        self.assertNotIn("include", asked["/v1/ciBuildRuns/r1/builds"])
-        self.assertEqual(asked["/v1/builds"]["filter[id]"], ["b58"])
-
-    def test_cloud_build_refuses_another_version(self):
-        with self.assertRaisesRegex(asc.ApiError, "ci_post_clone"):
-            self.cloud_build(version="1.0")
-
-    def test_cloud_files_downloads_the_ad_hoc_ipa(self):
-        ipa = io.BytesIO()
-        with zipfile.ZipFile(ipa, "w") as archive:
-            archive.writestr("Payload/BetterYouTube.app/Info.plist", "plist")
-        export = io.BytesIO()
-        with zipfile.ZipFile(export, "w") as archive:
-            archive.writestr("BetterYouTube Ad Hoc/BetterYouTube.ipa", ipa.getvalue())
-            archive.writestr("BetterYouTube Ad Hoc/DistributionSummary.plist", "summary")
-        answers = self.fake.answers
-        answers[("GET", "/v1/ciBuildRuns/r1/actions")] = {"data": [{"id": "a1", "attributes": {"actionType": "ARCHIVE"}}]}
-        answers[("GET", "/v1/ciBuildActions/a1/artifacts")] = {"data": [
-            {"id": "x1", "attributes": {"fileType": "ARCHIVE_EXPORT", "fileName": "BetterYouTube App Store.zip",
-                                        "downloadUrl": f"{self.fake.url}/files/store.zip"}},
-            {"id": "x2", "attributes": {"fileType": "ARCHIVE_EXPORT", "fileName": "BetterYouTube Ad Hoc.zip",
-                                        "downloadUrl": f"{self.fake.url}/files/adhoc.zip"}},
-        ]}
-        answers[("GET", "/files/adhoc.zip")] = export.getvalue()
-        folder = pathlib.Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, folder)
-        self.call(asc.command_cloud_files, run_id="r1", directory=str(folder), timeout=0)
-        self.assertEqual((folder / "Better.YouTube.ipa").read_bytes(), ipa.getvalue())
-        self.assertFalse(any(path == "/files/store.zip" for _, path, _, _ in self.fake.requests))
-
-    def hand_out(self, versions):
-        answers = self.fake.answers
-        answers[("GET", "/v1/builds")] = ios_build()
-        answers[("GET", "/v1/betaGroups")] = {"data": [
-            {"type": "betaGroups", "id": "g1", "attributes": {"name": "Me", "isInternalGroup": True}},
-            {"type": "betaGroups", "id": "g2", "attributes": {"name": "Everyone", "isInternalGroup": False}},
-        ]}
-        answers[("POST", "/v1/betaBuildLocalizations")] = (201, {"data": {"id": "l1"}})
-        answers[("POST", "/v1/builds/b58/relationships/betaGroups")] = (204, b"")
-        answers[("GET", "/v1/apps/123/appStoreVersions")] = {"data": versions}
-        answers[("POST", "/v1/appStoreVersions")] = (201, {"data": {"type": "appStoreVersions", "id": "new"}})
-        answers[("PATCH", "/v1/appStoreVersions/old")] = {"data": {"id": "old"}}
-        for identifier in ("new", "old"):
-            answers[("PATCH", f"/v1/appStoreVersions/{identifier}/relationships/build")] = (204, b"")
-        folder = pathlib.Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, folder)
-        (folder / "what-to-test.txt").write_text("- Something new\n")
-        self.call(asc.command_testflight, version="1.6", build="58", what_to_test=str(folder / "what-to-test.txt"),
-                  notarization=True, timeout=60)
-
-    def test_testflight_hands_the_build_out_and_creates_the_notarization_version(self):
-        self.hand_out([])
-        self.assertEqual(self.fake.sent("POST", "/v1/betaBuildLocalizations")[0]["data"]["attributes"],
-                         {"locale": "en-US", "whatsNew": "- Something new"})
-        self.assertEqual(self.fake.sent("POST", "/v1/builds/b58/relationships/betaGroups"),
-                         [{"data": [{"type": "betaGroups", "id": "g1"}]}])
-        created = self.fake.sent("POST", "/v1/appStoreVersions")[0]["data"]["attributes"]
-        self.assertEqual(created, {"platform": "IOS", "versionString": "1.6", "reviewType": "NOTARIZATION"})
-        self.assertEqual(self.fake.sent("PATCH", "/v1/appStoreVersions/new/relationships/build"),
-                         [{"data": {"type": "builds", "id": "b58"}}])
-
-    def test_testflight_renames_a_version_never_submitted(self):
-        self.hand_out([{"type": "appStoreVersions", "id": "old",
-                          "attributes": {"versionString": "1.5", "appVersionState": "PREPARE_FOR_SUBMISSION"}}])
-        self.assertEqual(self.fake.sent("POST", "/v1/appStoreVersions"), [])
-        self.assertEqual(self.fake.sent("PATCH", "/v1/appStoreVersions/old")[0]["data"]["attributes"],
-                         {"versionString": "1.6"})
-        self.assertEqual(self.fake.sent("PATCH", "/v1/appStoreVersions/old/relationships/build"),
-                         [{"data": {"type": "builds", "id": "b58"}}])
-
-    def test_testflight_waits_while_apple_holds_a_version(self):
-        with self.assertRaisesRegex(asc.ApiError, "with Apple"):
-            self.hand_out([{"type": "appStoreVersions", "id": "old",
-                              "attributes": {"versionString": "1.5", "appVersionState": "WAITING_FOR_REVIEW"}}])
 
 
 class XcodeCloudPostClone(unittest.TestCase):

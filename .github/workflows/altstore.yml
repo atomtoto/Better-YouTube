@@ -35,32 +35,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
-      BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
-      BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
-      - name: Publish what Apple accepted
-        id: altstore
+      - uses: atomtoto/Atom-Shared/.github/actions/appstore@main
+      - name: Ask App Store Connect what Apple accepted
+        id: accepted
+        if: inputs.adp_id == ''
         env:
+          ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.BY_ASC_ISSUER }}
+          ASC_PRIVATE_KEY: ${{ secrets.BY_ASC_KEY_P8 }}
           VERSION: ${{ inputs.version }}
-          ADP_ID: ${{ inputs.adp_id }}
-          EVENT: ${{ github.event_name }}
         run: |
-          set -euo pipefail
-          arguments=()
-          [ -z "${VERSION:-}" ] || arguments+=(--version "$VERSION")
-          [ -z "${ADP_ID:-}" ] || arguments+=(--adp-id "$ADP_ID")
-          # By hand, wait for AltStore to process the package; on the hour, the next hour will do.
-          [ "$EVENT" = schedule ] || arguments+=(--wait 900)
-          if [ -z "$BY_ASC_KEY_ID" ] && [ -z "${ADP_ID:-}" ]; then
+          if [ -z "$ASC_KEY_ID" ]; then
               echo "::notice::No App Store Connect key in the secrets: nothing to look up."
               exit 0
           fi
-          scripts/publish-altstore.sh ${arguments[@]+"${arguments[@]}"}
+          appstore.py accepted --bundle-id atomtoto.BetterYouTube --version "$VERSION"
+      - name: Publish it
+        id: altstore
+        if: inputs.adp_id != '' || steps.accepted.outputs.adp_id != ''
+        env:
+          VERSION: ${{ inputs.version || steps.accepted.outputs.version }}
+          ADP_ID: ${{ inputs.adp_id || steps.accepted.outputs.adp_id }}
+          # By hand, wait for AltStore to process the package; on the hour, the next hour will do.
+          WAIT: ${{ github.event_name == 'schedule' && '0' || '900' }}
+        run: scripts/publish-altstore.sh --version "$VERSION" --adp-id "$ADP_ID" --wait "$WAIT"
       - name: Commit the source
         if: steps.altstore.outputs.published == 'true'
         env:

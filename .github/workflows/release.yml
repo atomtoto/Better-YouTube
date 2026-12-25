@@ -6,18 +6,18 @@ name: Release
 #
 # Xcode Cloud builds the iPhone app, GitHub the Mac app (DEVELOPMENT.md → Releases):
 #
-#   prepare      checks the setup, picks the version (the last v* tag, bumped) and writes the notes.
-#   xcode-cloud  starts Xcode Cloud with a temporary tag, ci/v<version>/<run>, and waits for the
-#                iPhone build it uploads to App Store Connect; its number is the Mac's too.
-#   ad-hoc       downloads that build's Ad Hoc IPA from Xcode Cloud.
+#   checks       checks the Mac app's secrets and runs the portable checks.
+#   apple        checks App Store Connect and Xcode Cloud, picks the version, writes the notes, has
+#                Xcode Cloud build the iPhone app and downloads its Ad Hoc IPA. It is shared by the
+#                apps: https://github.com/atomtoto/Atom-Shared#releases
 #   testflight   hands the build to the internal testers and makes it the iOS version to submit for
 #                notarization; AltStore PAL lists it once Apple accepts it (altstore.yml).
-#   mac          builds, signs, notarizes and Sparkle-signs the Mac app.
+#   mac          builds, signs, notarizes and Sparkle-signs the Mac app, under the same number.
 #   publish      tags the commit vX.Y, publishes the GitHub release with both files, then adds the
 #                appcast entry.
 #
 # Nothing is tagged or published before the last job, so a run that fails leaves nothing behind:
-# "Re-run failed jobs" picks up where it stopped (re-running xcode-cloud makes a new build), and a
+# "Re-run failed jobs" picks up where it stopped (re-running Xcode Cloud makes a new build), and a
 # new run releases the same version.
 
 on:
@@ -40,32 +40,19 @@ concurrency:
   group: apple-builds
   cancel-in-progress: false
 
-env:
-  BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
-  BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
-  BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
-  BY_TESTFLIGHT_GROUPS: ${{ vars.BY_TESTFLIGHT_GROUPS }}
-
 jobs:
-  prepare:
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      tag: ${{ steps.version.outputs.tag }}
-      notes: ${{ steps.notes.outputs.notes }}
-      what_to_test: ${{ steps.notes.outputs.what_to_test }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Check the setup
+      - name: Check the Mac app's secrets
         env:
           BY_MAC_CERT_P12: ${{ secrets.BY_MAC_CERT_P12 }}
           BY_MAC_CERT_PASSWORD: ${{ secrets.BY_MAC_CERT_PASSWORD }}
@@ -74,160 +61,74 @@ jobs:
           BY_DEVELOPMENT_TEAM: ${{ vars.BY_DEVELOPMENT_TEAM }}
         run: |
           set -euo pipefail
-          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Releases are made from main."; exit 1; }
           missing=()
-          for name in BY_ASC_KEY_ID BY_ASC_ISSUER BY_ASC_KEY_P8 BY_MAC_CERT_P12 BY_MAC_CERT_PASSWORD \
-                  BY_MAC_PROFILE BY_SPARKLE_PRIVATE_KEY BY_DEVELOPMENT_TEAM; do
+          for name in BY_MAC_CERT_P12 BY_MAC_CERT_PASSWORD BY_MAC_PROFILE BY_SPARKLE_PRIVATE_KEY BY_DEVELOPMENT_TEAM; do
               [ -n "${!name:-}" ] || missing+=("$name")
           done
           if [ ${#missing[@]} -gt 0 ]; then
               echo "::error::Missing from Settings → Secrets and variables → Actions: ${missing[*]} (DEVELOPMENT.md → Releases)."
               exit 1
           fi
-          # Before Xcode Cloud spends any time: the key works, the workflow is there, the testers
-          # too, and no iOS version is with Apple.
-          python3 scripts/asc.py check --release
       - name: Run the portable checks
         run: scripts/check-all.sh --portable
-      - name: Choose the version
-        id: version
-        env:
-          BUMP: ${{ inputs.bump }}
-        run: |
-          set -euo pipefail
-          latest="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2> /dev/null || true)"
-          if [ -n "$latest" ]; then
-              # The appcast and AltStore commits that publish a release don't make a new one.
-              changes="$(git log --format=%s "$latest..HEAD" | grep -v '^Publish v' || true)"
-              if [ -z "$changes" ]; then
-                  echo "::error::Nothing changed on main since $latest."
-                  exit 1
-              fi
-          fi
-          version="$(scripts/next-version.sh "$BUMP")"
-          {
-              echo "version=$version"
-              echo "tag=v$version"
-          } >> "$GITHUB_OUTPUT"
-          echo "Releasing v$version from $(git rev-parse --short "$GITHUB_SHA")."
-      - name: Write the notes
-        id: notes
-        env:
-          NOTES: ${{ inputs.notes }}
-          TAG: ${{ steps.version.outputs.tag }}
-        run: |
-          set -euo pipefail
-          previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2> /dev/null || true)"
-          changes="$(git log --no-merges --format='- %s' -n 80 ${previous:+"$previous..HEAD"} | grep -v '^- Publish v' || true)"
-          {
-              [ -z "$NOTES" ] || printf '%s\n\n' "$NOTES"
-              printf '### Changes\n\n%s\n' "$changes"
-              [ -z "$previous" ] \
-                  || printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$previous" "$TAG"
-          } > "$RUNNER_TEMP/notes.md"
-          {
-              [ -z "$NOTES" ] || printf '%s\n\n' "$NOTES"
-              printf '%s\n' "$changes"
-          } > "$RUNNER_TEMP/what-to-test.txt"
-          output() {
-              local delimiter
-              delimiter="TEXT_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
-              printf '%s<<%s\n%s\n%s\n' "$1" "$delimiter" "$(cat "$2")" "$delimiter" >> "$GITHUB_OUTPUT"
-          }
-          output notes "$RUNNER_TEMP/notes.md"
-          output what_to_test "$RUNNER_TEMP/what-to-test.txt"
-          cat "$RUNNER_TEMP/notes.md"
 
-  xcode-cloud:
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
+  apple:
+    needs: checks
     permissions:
       contents: write
-    outputs:
-      build: ${{ steps.build.outputs.build }}
-      run_id: ${{ steps.build.outputs.run_id }}
-    steps:
-      - uses: actions/checkout@v4
-      # A new tag per attempt, so that re-running this job starts a new build.
-      - name: Start Xcode Cloud with a temporary tag
-        id: tag
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          set -euo pipefail
-          tag="ci/v$VERSION/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "Tagged $GITHUB_SHA $tag."
-      - name: Wait for Xcode Cloud
-        id: build
-        env:
-          TAG: ${{ steps.tag.outputs.tag }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: python3 scripts/asc.py cloud-build --tag "$TAG" --version "$VERSION"
-      - name: Remove the temporary tag
-        if: always() && steps.tag.outputs.tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.tag.outputs.tag }}
-        run: |
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" --silent \
-              || echo "::warning::Could not delete the tag $TAG; delete it by hand."
-
-  # Apart from the build, so that re-running it alone downloads the file again.
-  ad-hoc:
-    needs: xcode-cloud
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download the Ad Hoc IPA from Xcode Cloud
-        env:
-          RUN_ID: ${{ needs.xcode-cloud.outputs.run_id }}
-        run: python3 scripts/asc.py cloud-files --run-id "$RUN_ID" --directory "$RUNNER_TEMP/ios"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios
-          path: ${{ runner.temp }}/ios/Better.YouTube.ipa
-          if-no-files-found: error
+    uses: atomtoto/Atom-Shared/.github/workflows/apple-build.yml@main
+    with:
+      bundle_id: atomtoto.BetterYouTube
+      release: true
+      bump: ${{ inputs.bump }}
+      notes: ${{ inputs.notes }}
+      internal_groups: ${{ vars.BY_TESTFLIGHT_GROUPS }}
+      store: notarization
+    secrets:
+      key_id: ${{ secrets.BY_ASC_KEY_ID }}
+      issuer_id: ${{ secrets.BY_ASC_ISSUER }}
+      private_key: ${{ secrets.BY_ASC_KEY_P8 }}
 
   testflight:
-    needs: [prepare, xcode-cloud]
+    needs: apple
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: atomtoto/Atom-Shared/.github/actions/appstore@main
       - name: Hand the build to the testers and to its notarization version
         env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          BUILD: ${{ needs.xcode-cloud.outputs.build }}
-          WHAT_TO_TEST: ${{ needs.prepare.outputs.what_to_test }}
+          ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.BY_ASC_ISSUER }}
+          ASC_PRIVATE_KEY: ${{ secrets.BY_ASC_KEY_P8 }}
+          VERSION: ${{ needs.apple.outputs.version }}
+          BUILD: ${{ needs.apple.outputs.ios_build }}
+          WHAT_TO_TEST: ${{ needs.apple.outputs.what_to_test }}
+          INTERNAL_GROUPS: ${{ vars.BY_TESTFLIGHT_GROUPS }}
         run: |
-          set -euo pipefail
-          printf '%s\n' "$WHAT_TO_TEST" > "$RUNNER_TEMP/what-to-test.txt"
-          python3 scripts/asc.py testflight --version "$VERSION" --build "$BUILD" \
-              --what-to-test "$RUNNER_TEMP/what-to-test.txt" --notarization
+          appstore.py distribute --bundle-id atomtoto.BetterYouTube --version "$VERSION" --ios-build "$BUILD" \
+              --what-to-test="$WHAT_TO_TEST" --internal-groups="$INTERNAL_GROUPS" --store notarization
 
   mac:
-    needs: [prepare, xcode-cloud]
+    needs: apple
     # GitHub's macOS image with Xcode 27, which the project builds with.
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Build, sign and notarize the Mac app
         env:
+          BY_ASC_KEY_ID: ${{ secrets.BY_ASC_KEY_ID }}
+          BY_ASC_ISSUER: ${{ secrets.BY_ASC_ISSUER }}
+          BY_ASC_KEY_P8: ${{ secrets.BY_ASC_KEY_P8 }}
           BY_MAC_CERT_P12: ${{ secrets.BY_MAC_CERT_P12 }}
           BY_MAC_CERT_PASSWORD: ${{ secrets.BY_MAC_CERT_PASSWORD }}
           BY_MAC_PROFILE: ${{ secrets.BY_MAC_PROFILE }}
           BY_SPARKLE_PRIVATE_KEY: ${{ secrets.BY_SPARKLE_PRIVATE_KEY }}
           BY_DEVELOPMENT_TEAM: ${{ vars.BY_DEVELOPMENT_TEAM }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-          BUILD: ${{ needs.xcode-cloud.outputs.build }}
+          VERSION: ${{ needs.apple.outputs.version }}
+          BUILD: ${{ needs.apple.outputs.ios_build }}
         run: scripts/build-macos.sh --version "$VERSION" --build "$BUILD" --output "$RUNNER_TEMP/mac"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mac
           path: |
@@ -236,7 +137,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [prepare, xcode-cloud, ad-hoc, mac]
+    needs: [apple, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -244,21 +145,22 @@ jobs:
       # commit-to-main.sh asks GitHub Pages for a build.
       pages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ${{ runner.temp }}/files
       - name: Tag and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
-          NOTES: ${{ needs.prepare.outputs.notes }}
+          TAG: ${{ needs.apple.outputs.tag }}
+          NOTES: ${{ needs.apple.outputs.notes }}
         run: |
           set -euo pipefail
-          files=("$RUNNER_TEMP/files/ios/Better.YouTube.ipa" "$RUNNER_TEMP/files/mac/Better.YouTube-macOS.zip")
+          files=("$RUNNER_TEMP/files/Better.YouTube.ipa" "$RUNNER_TEMP/files/mac/Better.YouTube-macOS.zip")
+          mv "$RUNNER_TEMP/files/apple/ios-adhoc.ipa" "${files[0]}"
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
           if gh release view "$TAG" > /dev/null 2>&1; then
               gh release upload "$TAG" "${files[@]}" --clobber
@@ -270,7 +172,7 @@ jobs:
       - name: Offer it to the Macs
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.prepare.outputs.tag }}
+          TAG: ${{ needs.apple.outputs.tag }}
         run: |
           set -euo pipefail
           # After the release is public: Sparkle downloads from its URL as soon as it reads the feed.
@@ -278,9 +180,9 @@ jobs:
           scripts/commit-to-main.sh "Publish $TAG in the Mac appcast" docs/appcast.xml
       - name: Summary
         env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-          BUILD: ${{ needs.xcode-cloud.outputs.build }}
+          TAG: ${{ needs.apple.outputs.tag }}
+          VERSION: ${{ needs.apple.outputs.version }}
+          BUILD: ${{ needs.apple.outputs.ios_build }}
         run: |
           {
               echo "### $TAG published ($VERSION, build $BUILD)"

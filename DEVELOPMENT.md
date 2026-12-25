@@ -118,34 +118,35 @@ Every Mac variant keeps the App Sandbox entitlements.
 ## Releases
 
 Xcode Cloud builds, signs and uploads the iPhone app; GitHub picks the version, starts Xcode Cloud,
-builds the Mac app and does the rest through the App Store Connect API (`scripts/asc.py`). The tags
-decide the version: CI stamps it on every build, and the one in the project file only shows in builds
-made by hand. Xcode Cloud only runs `ci_scripts/` from next to the Xcode project
+builds the Mac app and does the rest through the App Store Connect API. The iPhone app's steps are
+shared with the other apps, in [Atom-Shared](https://github.com/atomtoto/Atom-Shared#releases). The
+tags decide the version: CI stamps it on every build, and the one in the project file only shows in
+builds made by hand. Xcode Cloud only runs `ci_scripts/` from next to the Xcode project
 (`BetterYouTube/ci_scripts`): anywhere else the scripts are silently skipped, the build keeps the
 project's version, and Apple refuses it once that version has been accepted.
 
 - **TestFlight** (internal testers): Actions → TestFlight → Run workflow, from `main` or another
   branch (`gh workflow run testflight.yml`). The build carries the version `main` is heading for,
-  the last tag with minor + 1 (`scripts/next-version.sh`): Apple takes no new build for a version
-  it accepted. What to Test lists the commits since the last release, unless you write it.
+  the last release with minor + 1: Apple takes no new build for a version it accepted. What to Test
+  lists the commits since the last release, unless you write it.
 - **Release**: Actions → Release → Run workflow, from `main`, with *minor* (default), *patch* or
   *major* (`scripts/release.sh [patch|major]` from a terminal). `release.yml`:
-  1. `prepare` checks the secrets, App Store Connect and Xcode Cloud, runs the portable checks,
-     picks the version and writes the notes: the optional text, then the commits since the last tag.
-  2. `xcode-cloud` pushes a temporary tag, `ci/v1.6/<run>`, which starts the Xcode Cloud workflow,
-     waits for the build and deletes the tag. The build is in App Store Connect, and its number is
-     the Mac's build number too.
-  3. `ad-hoc` downloads the build's Ad Hoc export from Xcode Cloud. `testflight` hands the build to
-     the internal testers and makes it the iOS version to submit for notarization: it renames the
-     version never submitted, or creates one with the *Notarization* review type. `mac`, on
-     GitHub's `xcode-27` image, runs `scripts/build-macos.sh`.
+  1. `checks` checks the Mac app's secrets and runs the portable checks.
+  2. `apple`, the shared part, checks App Store Connect and Xcode Cloud, picks the version and writes
+     the notes: the optional text, then the commits since the last tag. It pushes a temporary tag,
+     `ci/v1.6/<run>`, which starts the Xcode Cloud workflow, waits for the build, deletes the tag and
+     downloads the build's Ad Hoc export. The build is in App Store Connect, and its number is the
+     Mac's build number too.
+  3. `testflight` hands the build to the internal testers and makes it the iOS version to submit for
+     notarization: it renames the version never submitted, or creates one with the *Notarization*
+     review type. `mac`, on GitHub's `xcode-27` image, runs `scripts/build-macos.sh`.
   4. `publish` tags the built commit `v1.6`, publishes the release with `Better.YouTube.ipa` and
      `Better.YouTube-macOS.zip`, then adds the appcast entry on `main`.
 
   Nothing is tagged or published before `publish`, so a failed run leaves nothing behind:
-  *Re-run failed jobs* picks up where it stopped (re-running `xcode-cloud` makes a new build), and
-  a new run releases the same version. `testflight` doesn't hold the release back; re-run it alone
-  if it failed.
+  *Re-run failed jobs* picks up where it stopped (re-running Xcode Cloud makes a new build), and a
+  new run releases the same version. `testflight` doesn't hold the release back; re-run it alone if
+  it failed.
 - **AltStore PAL**: in App Store Connect, open the iOS version the release prepared, check What's
   New and submit it. `altstore.yml` checks every hour: once Apple has accepted it, it fetches the
   package (ADP) from AltStore, attaches its files to the release and lists the version in the
@@ -156,26 +157,16 @@ project's version, and Apple refuses it once that version has been accepted.
   stamps them with the version the `ci/` tag names. `ITSAppUsesNonExemptEncryption` in `Info.plist`
   answers export compliance, so internal testers get every processed build with nothing to click.
 
-**One-time setup**
+**One-time setup**: [Atom-Shared's](https://github.com/atomtoto/Atom-Shared#releases), with what is
+particular to this app:
 
-- Xcode Cloud (Xcode → Report navigator → Cloud → Manage Workflows), one workflow on this
-  repository:
-  - *Start Conditions*: only *Tag Changes*, for custom tags beginning with `ci/`. Started by GitHub
-    alone, it spends the included compute hours on these builds only. Delete or disable any other
-    workflow that builds by itself.
-  - *Actions*: *Archive - iOS* of the `BetterYouTube` scheme, deployment preparation *TestFlight and
-    App Store*, which notarization needs. No post-action: GitHub hands the build to the testers.
-  - If App Store Connect already has a build numbered past Xcode Cloud's next one, raise it in App
-    Store Connect → Xcode Cloud → Settings → Build Number; the checks say so.
-- TestFlight: an internal group you are in. Builds go to every internal group, or to those the
-  repository variable `BY_TESTFLIGHT_GROUPS` names, comma-separated.
-- The Ad Hoc IPA installs on the devices registered in the developer account (developer.apple.com
-  → Devices); without one, Xcode Cloud makes no Ad Hoc export.
+- Xcode Cloud: one workflow (Xcode → Report navigator → Cloud → Manage Workflows), which only
+  archives the `BetterYouTube` scheme for iOS. No post-action: GitHub hands the build to the testers.
+- TestFlight: builds go to every internal group, or to those the repository variable
+  `BY_TESTFLIGHT_GROUPS` names, comma-separated.
 - GitHub, *Settings → Secrets and variables → Actions* (`gh secret set <name>`):
-  1. `BY_ASC_KEY_ID`, `BY_ASC_ISSUER`, `BY_ASC_KEY_P8` — an App Store Connect team key, App Manager
-     or Admin (`gh secret set BY_ASC_KEY_P8 < AuthKey_<id>.p8`). It follows Xcode Cloud, hands
-     builds to TestFlight, prepares the notarization version, notarizes the Mac app and finds the
-     notarized package.
+  1. `BY_ASC_KEY_ID`, `BY_ASC_ISSUER`, `BY_ASC_KEY_P8` — the App Store Connect key, a team one
+     (`gh secret set BY_ASC_KEY_P8 < AuthKey_<id>.p8`). It notarizes the Mac app too.
   2. `BY_MAC_CERT_P12` — the Developer ID Application certificate **with its private key**, as a
      base64'd .p12 (`base64 -i DeveloperIDApplication.p12 | pbcopy`), and `BY_MAC_CERT_PASSWORD`.
      The same certificate at every release: Sparkle checks a new version against the installed

@@ -5,7 +5,7 @@
 # Signing). A failure here stops the build before it is uploaded.
 #
 # What to Test and the Ad Hoc IPA are GitHub's business: its workflows write the first and download
-# the second through the App Store Connect API (scripts/asc.py).
+# the second through the App Store Connect API.
 set -eu
 
 [ "${CI_XCODEBUILD_ACTION:-}" = archive ] || exit 0
