@@ -431,10 +431,11 @@ esac
 
 
 class Appcast(unittest.TestCase):
-    item = {"version": "1.6", "build": "58", "minimumSystemVersion": "26.0",
+    # A version docs/appcast.xml will not list.
+    item = {"version": "0.9", "build": "58", "minimumSystemVersion": "26.0",
             "edSignature": "c2lnbmF0dXJl", "length": 1234}
 
-    def run_appcast(self, tag="v1.6"):
+    def run_appcast(self, tag="v0.9"):
         return run("python3", str(SCRIPTS / "appcast.py"), "--item", str(self.item_path),
                    "--tag", tag, "--appcast", str(self.feed), check=False)
 
@@ -447,12 +448,13 @@ class Appcast(unittest.TestCase):
         self.item_path.write_text(json.dumps(self.item))
 
     def test_adds_one_entry_once(self):
+        published = self.feed.read_text().count("<item>")
         self.assertEqual(self.run_appcast().returncode, 0)
         first = self.feed.read_text()
         self.assertEqual(self.run_appcast().returncode, 0)
         self.assertEqual(self.feed.read_text(), first)
-        self.assertEqual(first.count("<item>"), 1)
-        self.assertIn("releases/download/v1.6/Better.YouTube-macOS.zip", first)
+        self.assertEqual(first.count("<item>"), published + 1)
+        self.assertIn("releases/download/v0.9/Better.YouTube-macOS.zip", first)
         self.assertIn("<sparkle:version>58</sparkle:version>", first)
 
     def test_refuses_another_version(self):
