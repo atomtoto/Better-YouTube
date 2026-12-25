@@ -165,6 +165,14 @@ struct VideoListView: View {
     let videos: [Video]
     var onDelete: ((IndexSet) -> Void)?
     var onRefresh: (@Sendable () async -> Void)? = nil
+    /// Which list this is, for one that can be put in the tab bar.
+    var pinnable: PinnedList? = nil
+    /// The first screen of its own tab, rather than one opened from Library or Home.
+    var isTabRoot = false
+    /// Shown as loading rather than empty until the first videos arrive.
+    var isLoading = false
+    /// Why the list couldn't be read, said in place of an empty one.
+    var message: String? = nil
     @State private var filter = ""
 
     /// The videos the filter leaves, in the list's own order.
@@ -178,12 +186,24 @@ struct VideoListView: View {
 
     var body: some View {
         Group {
-            if videos.isEmpty {
-                ContentUnavailableView(
-                    "Nothing Here Yet",
-                    systemImage: "tray",
-                    description: Text("Videos you add will show up in this list.")
-                )
+            if videos.isEmpty, isLoading {
+                ProgressView()
+            } else if videos.isEmpty {
+                ContentUnavailableView {
+                    Label("Nothing Here Yet", systemImage: "tray")
+                } description: {
+                    if let message {
+                        Text(message)
+                    } else {
+                        Text("Videos you add will show up in this list.")
+                    }
+                } actions: {
+                    if message != nil, let onRefresh {
+                        Button("Try Again") {
+                            Task { await onRefresh() }
+                        }
+                    }
+                }
             } else {
                 List {
                     ForEach(shown) { video in
@@ -219,7 +239,22 @@ struct VideoListView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .warmPage()
         .navigationTitle(title)
-        .inlineNavigationBar()
+        .inlineNavigationBar(!isTabRoot)
+        .toolbar {
+            if let pinnable {
+                ToolbarItem(placement: .primaryAction) {
+                    PinListButton(list: pinnable)
+                }
+            }
+            #if os(macOS)
+            // Pulling to refresh has no counterpart on a Mac.
+            if isTabRoot, let onRefresh {
+                ToolbarItem(placement: .primaryAction) {
+                    RefreshButton { await onRefresh() }
+                }
+            }
+            #endif
+        }
     }
 }
 
@@ -345,6 +380,7 @@ struct PlaylistsView: View {
                         }
                         .padding(.vertical, 4)
                     }
+                    .contextMenu { PinListButton(list: .playlist(playlist)) }
                 }
                 .listStyle(.plain)
                 .overlay {
@@ -408,8 +444,12 @@ struct PlaylistDetailView: View {
     @StateObject private var viewModel: PlaylistViewModel
     @AppStorage(PlaylistVideosSortOrder.storageKey) private var sortOrder = PlaylistVideosSortOrder.playlist
 
-    init(playlist: Playlist) {
-        _viewModel = StateObject(wrappedValue: PlaylistViewModel(playlist: playlist))
+    /// `refreshesDetails` for a playlist remembered from another time, whose name, artwork and
+    /// count may have changed since.
+    init(playlist: Playlist, refreshesDetails: Bool = false) {
+        _viewModel = StateObject(wrappedValue: PlaylistViewModel(
+            playlist: playlist, refreshesDetails: refreshesDetails
+        ))
     }
 
     /// What the list it came from said — or, opened from a link, what the API has said since.
@@ -524,6 +564,9 @@ struct PlaylistDetailView: View {
         .inlineNavigationBar()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                PinListButton(list: .playlist(playlist))
+            }
+            ToolbarItem(placement: .primaryAction) {
                 if videos.count > 1 {
                     SortMenu(selection: $sortOrder) { $0.label }
                 }
@@ -536,6 +579,9 @@ struct PlaylistDetailView: View {
         }
         .onChange(of: sortOrder) { _, _ in
             Task { await applySort(loadingWholeList: true) }
+        }
+        .onChange(of: viewModel.playlist, initial: true) { _, playlist in
+            PinnedListStore.shared.update(playlist)
         }
         .task {
             if !viewModel.hasLoaded { await viewModel.load() }

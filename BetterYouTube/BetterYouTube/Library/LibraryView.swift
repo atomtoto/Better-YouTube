@@ -41,10 +41,11 @@ struct LibraryView: View {
                         }
 
                         NavigationLink {
-                            VideoListView(title: "Liked Videos", videos: viewModel.likedVideos, onRefresh: { await reload() })
+                            VideoListView(title: "Liked Videos", videos: viewModel.likedVideos, onRefresh: { await reload() }, pinnable: .likedVideos)
                         } label: {
                             LibraryRow(icon: "hand.thumbsup.fill", tint: .blue, title: "Liked Videos", count: viewModel.likedVideos.count)
                         }
+                        .contextMenu { PinListButton(list: .likedVideos) }
                     }
 
                     NavigationLink {
@@ -63,7 +64,8 @@ struct LibraryView: View {
                         onDelete: { offsets in
                             Task { await watchLater.remove(atOffsets: offsets) }
                         },
-                        onRefresh: { await reload() }
+                        onRefresh: { await reload() },
+                        pinnable: .watchLater
                     )
                 } label: {
                     LibraryRow(
@@ -73,6 +75,7 @@ struct LibraryView: View {
                         count: watchLater.videos.count
                     )
                 }
+                .contextMenu { PinListButton(list: .watchLater) }
             } header: {
                 Text("YouTube Account")
             } footer: {
@@ -101,6 +104,7 @@ struct LibraryView: View {
                         count: downloads.readyRecords.count
                     )
                 }
+                .contextMenu { PinListButton(list: .downloads) }
 
                 // What was left part-way through, most recently watched first — the list the
                 // progress lines under the artwork point at.
@@ -114,16 +118,18 @@ struct LibraryView: View {
                 }
 
                 NavigationLink {
-                    VideoListView(title: "Favorites", videos: library.favorites, onDelete: library.removeFavorites)
+                    VideoListView(title: "Favorites", videos: library.favorites, onDelete: library.removeFavorites, pinnable: .favorites)
                 } label: {
                     LibraryRow(icon: "heart.fill", tint: .pink, title: "Favorites", count: library.favorites.count)
                 }
+                .contextMenu { PinListButton(list: .favorites) }
 
                 NavigationLink {
-                    VideoListView(title: "History", videos: library.history, onDelete: library.removeFromHistory)
+                    VideoListView(title: "History", videos: library.history, onDelete: library.removeFromHistory, pinnable: .history)
                 } label: {
                     LibraryRow(icon: "arrow.counterclockwise", tint: .gray, title: "History", count: library.history.count)
                 }
+                .contextMenu { PinListButton(list: .history) }
             }
 
             if !library.history.isEmpty {
@@ -146,6 +152,10 @@ struct LibraryView: View {
         .navigationTitle("Library")
         .demoMenu()
         .refreshable { await reload() }
+        // The chosen playlist may have been renamed on YouTube since.
+        .onChange(of: viewModel.playlists) { _, playlists in
+            PinnedListStore.shared.update(from: playlists)
+        }
         .toolbar {
             #if os(macOS)
             ToolbarItemGroup(placement: .primaryAction) {

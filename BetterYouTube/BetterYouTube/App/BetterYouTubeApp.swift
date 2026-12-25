@@ -230,6 +230,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 struct PlayerCommands: Commands {
     @ObservedObject var player: PlayerManager
     @ObservedObject var router: AppRouter
+    @ObservedObject private var pins = PinnedListStore.shared
 
     var body: some Commands {
         // No `appSettings` group here on purpose: the `Settings` scene gives the app ⌘, and the
@@ -300,6 +301,10 @@ struct PlayerCommands: Commands {
                 .keyboardShortcut("2", modifiers: .command)
             Button("Library") { router.go(to: .library) }
                 .keyboardShortcut("3", modifiers: .command)
+            if let list = pins.list {
+                Button(list.title) { router.go(to: .pinned) }
+                    .keyboardShortcut("4", modifiers: .command)
+            }
         }
     }
 }

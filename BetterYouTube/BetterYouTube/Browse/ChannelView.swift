@@ -204,6 +204,7 @@ struct ChannelView: View {
                         PlaylistCardView(playlist: playlist)
                     }
                     .buttonStyle(.plain)
+                    .contextMenu { PinListButton(list: .playlist(playlist)) }
                 }
             }
             .padding(.horizontal, Theme.Spacing.gutter)

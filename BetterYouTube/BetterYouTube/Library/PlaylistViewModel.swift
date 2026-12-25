@@ -28,12 +28,15 @@ final class PlaylistViewModel: ObservableObject {
     /// The load under way, if any.
     private var firstLoad: Task<Void, Never>?
     private let service: YouTubeAPIService
+    /// Whether what the playlist was opened with is asked for again, for one kept from before.
+    private let refreshesDetails: Bool
 
     var canLoadMore: Bool { nextPageToken != nil }
 
-    init(playlist: Playlist, service: YouTubeAPIService = .shared) {
+    init(playlist: Playlist, service: YouTubeAPIService = .shared, refreshesDetails: Bool = false) {
         self.playlist = playlist
         self.service = service
+        self.refreshesDetails = refreshesDetails
     }
 
     func load() async {
@@ -53,8 +56,8 @@ final class PlaylistViewModel: ObservableObject {
     private func loadFromTheStart() async {
         errorMessage = nil
         loadMoreError = nil
-        if playlist.title.isEmpty, let details = try? await service.playlist(id: playlist.id) {
-            playlist = details
+        if playlist.title.isEmpty || refreshesDetails, let details = try? await service.playlist(id: playlist.id) {
+            playlist = playlist.updated(with: details)
         }
         do {
             // The website hands back the whole list, saved and private playlists included. Public

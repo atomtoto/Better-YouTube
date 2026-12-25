@@ -12,6 +12,8 @@ struct DownloadsView: View {
     @EnvironmentObject private var manager: DownloadManager
     @EnvironmentObject private var settings: DownloadSettings
 
+    /// The first screen of its own tab, rather than one opened from Library.
+    var isTabRoot = false
     @State private var showsRemoveAllConfirmation = false
 
     var body: some View {
@@ -36,8 +38,11 @@ struct DownloadsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .warmPage()
         .navigationTitle("Downloads")
-        .inlineNavigationBar()
+        .inlineNavigationBar(!isTabRoot)
         .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                PinListButton(list: .downloads)
+            }
             if !store.readyRecords.isEmpty {
                 ToolbarItem(placement: .primaryAction) {
                     Button {

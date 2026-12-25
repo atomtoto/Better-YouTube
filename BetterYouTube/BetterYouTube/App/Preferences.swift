@@ -21,6 +21,7 @@ enum Preferences {
         case settingsTab = "show_settings_tab"
         case searchTab = "search_in_tab_bar"
         case launchSection = "launch_section"
+        case tabBarList = "tab_bar_list"
 
         // How a page looks.
         case warmBackground = "warm_background"

@@ -14,6 +14,8 @@ Watch app handles library, search and offline audio.
   speed, Picture in Picture, full screen, sleep timer, resume where you left off
 - **Library** — subscriptions, playlists and likes from your Google account; favorites, Watch
   Later and history synced through iCloud
+- **A playlist in the tab bar** — any playlist, or one of the Library's lists, gets a tab of its
+  own (a sidebar row on a Mac)
 - **Downloads** — real files in a `Downloads` folder, played offline anywhere they appear in the app
 - **Background playback** — keeps playing when the iPhone locks, with lock-screen controls,
   the previous and next ones included

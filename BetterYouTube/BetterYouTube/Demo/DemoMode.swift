@@ -9,7 +9,7 @@ import SwiftUI
 /// says it needs a sign-in.
 ///
 /// It stays out of the way of whatever is really on the device. The library, playback positions,
-/// notifications inbox and recent searches move to files of the demo's own while it runs, iCloud
+/// notifications inbox, recent searches and tab bar list are the demo's own while it runs, iCloud
 /// sync and the watch are paused so nothing of it travels, and the quota count is left alone.
 /// Ending it deletes all of that — the videos downloaded meanwhile too — and puts the real library
 /// back exactly as it was.
@@ -86,6 +86,7 @@ final class DemoMode: ObservableObject {
         moveStores()
         try? FileManager.default.removeItem(at: Self.folder)
         UserDefaults.standard.removeObject(forKey: RecentSearchStore.demoStorageKey)
+        UserDefaults.standard.removeObject(forKey: PinnedListStore.demoStorageKey)
         GoogleAuthService.shared.demoModeChanged()
         await YouTubeWebSession.shared.refresh()
         ICloudSyncService.shared.resumeAfterDemo()
@@ -102,6 +103,7 @@ final class DemoMode: ObservableObject {
         PlaybackPositionStore.shared.useFile(Self.storeFile("playback-positions.json"))
         NotificationStore.shared.useFile(Self.storeFile("notifications.json"))
         RecentSearchStore.shared.reload()
+        PinnedListStore.shared.reload()
     }
 
     // MARK: - Downloads

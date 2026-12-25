@@ -42,6 +42,7 @@ enum AppReset {
         PlayerManager.shared.close()
         PlaybackPositionStore.shared.eraseLocalCopy()
         erasePreferences()
+        PinnedListStore.shared.reload()
 
         // The two sign-ins. The web session's cookies live in a data store of their own, which
         // is why this one is async.

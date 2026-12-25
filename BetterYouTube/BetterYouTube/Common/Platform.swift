@@ -275,12 +275,12 @@ extension SearchFieldPlacement {
 // MARK: - View modifiers that only one platform has
 
 extension View {
-    /// A compact title bar. macOS has one shape of navigation title, so there is nothing to ask
-    /// for there.
+    /// A compact title bar — the large one for `false`, as a tab's first screen has. macOS has
+    /// one shape of navigation title, so there is nothing to ask for there.
     @ViewBuilder
-    func inlineNavigationBar() -> some View {
+    func inlineNavigationBar(_ isInline: Bool = true) -> some View {
         #if os(iOS)
-        navigationBarTitleDisplayMode(.inline)
+        navigationBarTitleDisplayMode(isInline ? .inline : .large)
         #else
         self
         #endif

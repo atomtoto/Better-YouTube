@@ -7,7 +7,8 @@ final class AppRouter: ObservableObject {
     static let shared = AppRouter()
 
     enum Tab: Hashable {
-        case home, search, library, settings
+        /// `pinned` is the list the user put beside the others — see `PinnedListStore`.
+        case home, search, library, pinned, settings
     }
 
     @Published var selectedTab: Tab = LaunchSectionPreference.stored.tab

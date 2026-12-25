@@ -3,6 +3,7 @@ import SwiftUI
 struct RootTabView: View {
     @ObservedObject private var reset = AppResetSignal.shared
     @ObservedObject private var demo = DemoMode.shared
+    @ObservedObject private var pins = PinnedListStore.shared
     @EnvironmentObject private var apiKeyStore: APIKeyStore
     @EnvironmentObject private var auth: GoogleAuthService
     @EnvironmentObject private var router: AppRouter
@@ -95,6 +96,12 @@ struct RootTabView: View {
             Text(router.linkError ?? "")
         }
         .audioExtractionAlert()
+        // Its tab gone, the section open goes back to Library, where it was.
+        .onChange(of: pins.list?.id) { _, id in
+            if id == nil && router.selectedTab == .pinned {
+                router.selectedTab = .library
+            }
+        }
         .onChange(of: router.pendingVideoId, initial: true) { _, videoId in
             guard let videoId else { return }
             router.pendingVideoId = nil
@@ -132,7 +139,7 @@ struct RootTabView: View {
 
 #if os(macOS)
 
-    /// The Mac's shape: the same four sections as a source list down the side.
+    /// The Mac's shape: the same sections as a source list down the side.
     ///
     /// A `TabView` on macOS becomes a row of segments across the top of the window, which is a
     /// preferences pane rather than an app. A sidebar is where a Mac app of this shape — Music,
@@ -154,6 +161,10 @@ struct RootTabView: View {
                     .tag(AppRouter.Tab.search)
                 Label("Library", systemImage: "rectangle.stack.badge.play.fill")
                     .tag(AppRouter.Tab.library)
+                if let list = pins.list {
+                    Label(list.title, systemImage: list.symbol)
+                        .tag(AppRouter.Tab.pinned)
+                }
                 // No Settings row: on a Mac it is a window, opened with ⌘, from the app menu
                 // like every other Mac app's. See the `Settings` scene in `BetterYouTubeApp`.
             }
@@ -236,6 +247,8 @@ private struct SectionScreen: View {
             SearchStack(search: search)
         case .library:
             NavigationStack { LibraryView() }
+        case .pinned:
+            NavigationStack { PinnedListScreen() }
         case .settings:
             NavigationStack { SettingsView() }
         }
@@ -367,14 +380,15 @@ private final class FieldMemory {
 /// iPad.
 ///
 /// Compared by hand: SwiftUI's own comparison finds every new copy different, by the box
-/// `tabBarTop` starts with. What it watches itself — the two settings — still draws it again when
-/// they change.
+/// `tabBarTop` starts with. What it watches itself — the two settings and the chosen list — still
+/// draws it again when they change.
 private struct AppTabs: View, Equatable {
     let search: SearchViewModel
     let unreadCount: Int
     let openTab: AppRouter.Tab
     @AppStorage(SettingsTabPreference.storageKey) private var showsSettingsTab = false
     @AppStorage(SearchTabPreference.storageKey) private var searchInTabBar = false
+    @ObservedObject private var pins = PinnedListStore.shared
     /// Where the tab bar's row starts, in window coordinates. A tab's content is the one place
     /// that knows: its bottom safe area is the tab bar plus the home indicator. Kept where
     /// changing it draws nothing again — it changes as the tab bar minimizes, mid-scroll — since
@@ -409,6 +423,12 @@ private struct AppTabs: View, Equatable {
 
             Tab("Library", systemImage: "tray.full.fill", value: AppRouter.Tab.library) {
                 tab(.library)
+            }
+
+            if let list = pins.list {
+                Tab(list.tabTitle, systemImage: list.symbol, value: AppRouter.Tab.pinned) {
+                    tab(.pinned)
+                }
             }
 
             if showsSettingsTab {

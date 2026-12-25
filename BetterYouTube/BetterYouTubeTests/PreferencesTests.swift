@@ -14,6 +14,7 @@ struct PreferencesTests {
         .settingsTab: "show_settings_tab",
         .searchTab: "search_in_tab_bar",
         .launchSection: "launch_section",
+        .tabBarList: "tab_bar_list",
         .warmBackground: "warm_background",
         .miniPlayerStyle: "mini_player_style",
         .floatingMiniPlayerSize: "floating_mini_player_size",

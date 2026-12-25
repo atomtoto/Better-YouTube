@@ -111,6 +111,15 @@ struct SettingsPaneView: View {
                 } footer: {
                     Text("Applies the next time Better YouTube opens.")
                 }
+                Section {
+                    PinnedListPicker()
+                } footer: {
+                    #if os(macOS)
+                    Text("The playlist you choose gets its own row in the sidebar, below Library. Control-click a playlist, or use the pin button in its toolbar, to do the same.")
+                    #else
+                    Text("The playlist you choose gets its own tab after Library. A long press on a playlist, or the pin button at its top, does the same.")
+                    #endif
+                }
                 #if os(iOS)
                 Section {
                     Toggle("Show Settings in Tab Bar", isOn: $showsSettingsTab)
