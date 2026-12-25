@@ -13,6 +13,15 @@
 		<language>en</language>
 		<!-- The next release goes directly below this line. -->
 		<item>
+			<title>Version 1.7</title>
+			<pubDate>Fri, 25 Dec 2026 17:25:14 +0000</pubDate>
+			<sparkle:version>22</sparkle:version>
+			<sparkle:shortVersionString>1.7</sparkle:shortVersionString>
+			<sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+			<sparkle:releaseNotesLink>https://github.com/atomtoto/Better-YouTube/releases/tag/v1.7</sparkle:releaseNotesLink>
+			<enclosure url="https://github.com/atomtoto/Better-YouTube/releases/download/v1.7/Better.YouTube-macOS.zip" sparkle:edSignature="56W7rb74zAPRQ6kp4QvamlGrqPQH5gRQyteXWY7g4kcA0GRB5R/G9oJ5PTr0vFdk9rQpU9u7hbBPOS41V1gjCg==" length="13900560" type="application/octet-stream" />
+		</item>
+		<item>
 			<title>Version 1.6</title>
 			<pubDate>Thu, 24 Dec 2026 22:36:31 +0000</pubDate>
 			<sparkle:version>21</sparkle:version>
