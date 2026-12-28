@@ -30,7 +30,7 @@ enum DownloadQuality: String, Codable, CaseIterable, Identifiable, Sendable {
 
 /// Where a download has got to. Persisted, so a queue survives the app being killed mid-way.
 enum DownloadState: Codable, Equatable, Sendable {
-    /// Waiting for a slot.
+    /// Waiting for a slot, or for a connection it may use.
     case queued
     /// Resolving media on the device or through the selected server.
     case resolving
@@ -365,8 +365,9 @@ final class DownloadStore: ObservableObject {
     /// Two things can have happened while the app was gone. A record can say `ready` with no file
     /// behind it — iOS reclaims space from Documents under pressure, and the user can delete the
     /// folder from the Files app — and that one becomes a failure the user can retry rather than
-    /// a video that plays black. And anything caught mid-transfer is now stopped, whatever the
-    /// manifest last managed to write, so it reads as paused and offers to carry on.
+    /// a video that plays black. And anything caught mid-transfer goes back in the queue, whatever
+    /// the manifest last managed to write: nobody paused it, so it carries on by itself from the
+    /// bytes it has.
     private func reconcile() {
         let manager = FileManager.default
         var changed = false
@@ -381,10 +382,10 @@ final class DownloadStore: ObservableObject {
                     records[index].completedAt = nil
                     changed = true
                 }
-            case .queued, .resolving, .downloading, .processing:
-                records[index].state = .paused
+            case .resolving, .downloading, .processing:
+                records[index].state = .queued
                 changed = true
-            case .paused, .failed:
+            case .queued, .paused, .failed:
                 break
             }
         }

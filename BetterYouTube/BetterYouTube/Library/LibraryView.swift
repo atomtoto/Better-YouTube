@@ -35,13 +35,25 @@ struct LibraryView: View {
                 if auth.isSignedIn || webSession.isSignedIn {
                     if auth.isSignedIn {
                         NavigationLink {
-                            SubscriptionsView(channels: viewModel.subscriptions, isLoading: viewModel.isLoading, onRefresh: { await reload() })
+                            SubscriptionsView(
+                                channels: viewModel.subscriptions,
+                                isLoading: isLoading,
+                                message: viewModel.failures[.subscriptions],
+                                onRefresh: { await reload() }
+                            )
                         } label: {
                             LibraryRow(icon: "person.2.fill", tint: .red, title: "Subscriptions", count: viewModel.subscriptions.count)
                         }
 
                         NavigationLink {
-                            VideoListView(title: "Liked Videos", videos: viewModel.likedVideos, onRefresh: { await reload() }, pinnable: .likedVideos)
+                            VideoListView(
+                                title: "Liked Videos",
+                                videos: viewModel.likedVideos,
+                                onRefresh: { await reload() },
+                                pinnable: .likedVideos,
+                                isLoading: isLoading,
+                                message: viewModel.failures[.likedVideos]
+                            )
                         } label: {
                             LibraryRow(icon: "hand.thumbsup.fill", tint: .blue, title: "Liked Videos", count: viewModel.likedVideos.count)
                         }
@@ -49,7 +61,12 @@ struct LibraryView: View {
                     }
 
                     NavigationLink {
-                        PlaylistsView(playlists: viewModel.playlists, isLoading: viewModel.isLoading, onRefresh: { await reload() })
+                        PlaylistsView(
+                            playlists: viewModel.playlists,
+                            isLoading: isLoading,
+                            message: viewModel.failures[.playlists],
+                            onRefresh: { await reload() }
+                        )
                     } label: {
                         LibraryRow(icon: "music.note.list", tint: .orange, title: "Playlists", count: viewModel.playlists.count)
                     }
@@ -65,7 +82,9 @@ struct LibraryView: View {
                             Task { await watchLater.remove(atOffsets: offsets) }
                         },
                         onRefresh: { await reload() },
-                        pinnable: .watchLater
+                        pinnable: .watchLater,
+                        isLoading: watchLater.isLoading,
+                        message: watchLater.errorMessage
                     )
                 } label: {
                     LibraryRow(
@@ -186,6 +205,10 @@ struct LibraryView: View {
             await reload()
         }
     }
+
+    /// Until the cookie jar has been read nothing has been asked for yet, which isn't an empty
+    /// library either.
+    private var isLoading: Bool { viewModel.isLoading || !webSession.hasCheckedSession }
 
     /// What a pull — or, on a Mac, the Refresh button — asks for. Watch Later and the account
     /// side by side: the account's rows shouldn't wait for a Watch Later page to be read.

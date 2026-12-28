@@ -15,6 +15,11 @@ final class LibraryViewModel: ObservableObject {
     @Published private(set) var likedVideos: [Video] = []
     @Published private(set) var isLoading = false
     @Published var errorMessage: String?
+    /// Why a list couldn't be read, for the list itself to say: with nothing kept from last time
+    /// it would otherwise read as empty.
+    @Published private(set) var failures: [Source: String] = [:]
+
+    enum Source: Hashable, Sendable { case subscriptions, playlists, likedVideos }
 
     private let service: YouTubeAPIService
     /// None during a demo: its account is not the user's, and neither is its library.
@@ -71,6 +76,16 @@ final class LibraryViewModel: ObservableObject {
         case ownedPlaylists(Result<[Playlist], Error>)
         case likedVideos(Result<[Video], Error>)
         case webPlaylists(Result<[Playlist], Error>)
+
+        /// The list it fills.
+        var source: Source? {
+            switch self {
+            case .account: nil
+            case .subscriptions: .subscriptions
+            case .likedVideos: .likedVideos
+            case .ownedPlaylists, .webPlaylists: .playlists
+            }
+        }
     }
 
     func load(apiSignedIn: Bool, webSignedIn: Bool) async {
@@ -89,6 +104,7 @@ final class LibraryViewModel: ObservableObject {
         // throw away what was on its way, which is then there the next time.
         isLoading = true
         errorMessage = nil
+        failures = [:]
         let id = UUID()
         let task = Task { await fetch(signIns, id: id) }
         loading = (signIns, id, task)
@@ -98,7 +114,7 @@ final class LibraryViewModel: ObservableObject {
     private func fetch(_ signIns: SignIns, id: UUID) async {
         // All at once, each applied as it lands: the account is one quick call and shouldn't
         // wait on a thousand subscriptions, nor anything on youtube.com's page.
-        var failures: [String] = []
+        var messages: [String] = []
         await withTaskGroup(of: Part.self) { group in
             let service = service
             if signIns.api {
@@ -115,14 +131,16 @@ final class LibraryViewModel: ObservableObject {
             // Only a change of sign-in cancels a load, and that has already cleared what this
             // one was loading for.
             for await part in group where !Task.isCancelled {
-                if let failure = apply(part) { failures.append(failure) }
+                guard let message = apply(part) else { continue }
+                messages.append(message)
+                if let source = part.source { failures[source] = message }
             }
         }
 
         guard !Task.isCancelled, loading?.id == id else { return }
         loading = nil
         isLoading = false
-        errorMessage = failures.first
+        errorMessage = messages.first
     }
 
     /// Shows one source's answer and keeps it for next time, or returns why it had none. A
@@ -178,6 +196,7 @@ final class LibraryViewModel: ObservableObject {
     func reset() {
         cancelLoad()
         errorMessage = nil
+        failures = [:]
         forgetAccount()
         forgetWebPlaylists()
     }

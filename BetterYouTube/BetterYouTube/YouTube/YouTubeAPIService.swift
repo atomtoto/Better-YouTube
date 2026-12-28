@@ -973,7 +973,7 @@ actor YouTubeAPIService {
     /// How many channels one feed reads. Each one costs a `playlistItems.list` of its own, so
     /// this is the knob that decides what a feed refresh costs; the caller puts the channels it
     /// cares about most at the front, because this takes them in order.
-    private static let feedChannelLimit = 100
+    static let feedChannelLimit = 100
 
     /// Recent uploads across an arbitrary set of channels, newest first.
     ///

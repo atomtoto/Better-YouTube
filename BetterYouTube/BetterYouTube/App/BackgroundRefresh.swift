@@ -156,16 +156,12 @@ enum BackgroundRefresh {
 
         let fresh = await MainActor.run {
             NotificationStore.shared.recordUploadCheck()
+            NotificationStore.shared.recordChannelsChecked(channelIDs)
             return NotificationStore.shared.ingest(videos)
         }
         guard !fresh.isEmpty else { return }
         guard !Task.isCancelled else { return }
 
-        // Cap the burst so a quiet week doesn't turn into a wall of banners.
-        for video in fresh.prefix(5) {
-            guard !Task.isCancelled else { return }
-            await NotificationService.shared.post(for: video)
-        }
-        await NotificationService.shared.updateBadge()
+        await NotificationService.shared.announce(fresh)
     }
 }

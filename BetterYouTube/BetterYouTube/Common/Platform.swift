@@ -110,6 +110,16 @@ enum Platform {
         #endif
     }
 
+    /// True while nobody is looking at the app, so that what it has to say goes in a notification.
+    @MainActor
+    static var isInBackground: Bool {
+        #if os(macOS)
+        !NSApplication.shared.isActive
+        #else
+        UIApplication.shared.applicationState == .background
+        #endif
+    }
+
     /// Takes the user to wherever notification permission is granted, which is the only place
     /// it can be granted from once it has been refused.
     @MainActor

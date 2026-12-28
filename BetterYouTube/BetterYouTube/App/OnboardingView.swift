@@ -49,6 +49,7 @@ struct OnboardingView: View {
 private struct WelcomeStep: View {
     @Binding var path: [OnboardingView.Step]
     let later: () -> Void
+    @EnvironmentObject private var auth: GoogleAuthService
 
     var body: some View {
         OnboardingPage(
@@ -83,7 +84,9 @@ private struct WelcomeStep: View {
             }
         } actions: {
             Button {
-                path.append(.cloud)
+                // A client ID that came through iCloud was made on another device, Google Cloud
+                // project included: only the sign-in is left.
+                path.append(auth.redirectScheme == nil ? .cloud : .google)
             } label: {
                 Text("Set Up Google")
                     .frame(maxWidth: .infinity)
@@ -297,6 +300,8 @@ private struct GoogleStep: View {
             do {
                 try await auth.signIn()
                 path.append(.home)
+            } catch AuthError.cancelled {
+                // Google's page was closed on purpose: there is nothing to report.
             } catch {
                 authError = error.localizedDescription
             }

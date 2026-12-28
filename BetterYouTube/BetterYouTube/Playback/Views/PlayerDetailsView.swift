@@ -772,6 +772,7 @@ private struct PlayerDownloadPill: View {
         case .failed: return String(localized: "Retry")
         case .paused: return String(localized: "Paused")
         case .some:
+            if manager.networkHold != nil { return String(localized: "Waiting…") }
             guard let fraction = manager.progress[video.id], fraction > 0 else { return String(localized: "Downloading") }
             return fraction.formatted(.percent.precision(.fractionLength(0)))
         }
@@ -1062,6 +1063,7 @@ private struct PlayerChannelActions: ViewModifier {
     @EnvironmentObject private var notifications: NotificationService
     @StateObject private var viewModel: ChannelViewModel
     @State private var confirmsUnsubscribe = false
+    @State private var showsNotificationsOff = false
 
     init(channelId: String, channelTitle: String) {
         self.channelId = channelId
@@ -1097,11 +1099,7 @@ private struct PlayerChannelActions: ViewModifier {
                     let wasOptedIn = notificationStore.isOptedIn(channelId)
                     notificationStore.toggleOptIn(channelId)
                     if !wasOptedIn {
-                        Task {
-                            if notifications.authorizationStatus == .notDetermined {
-                                await notifications.requestAuthorization()
-                            }
-                        }
+                        Task { showsNotificationsOff = await !notifications.requestAuthorizationIfNeeded() }
                     }
                 } label: {
                     Label(
@@ -1132,5 +1130,6 @@ private struct PlayerChannelActions: ViewModifier {
             } message: {
                 Text(viewModel.subscriptionError ?? "")
             }
+            .notificationsOffAlert(isPresented: $showsNotificationsOff)
     }
 }

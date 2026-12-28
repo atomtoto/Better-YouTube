@@ -90,6 +90,31 @@ struct PlayerWebBridgeTests {
         #expect(owner.issue == .loadFailed("offline"))
     }
 
+    @Test("Waiting for more of the video isn't a pause")
+    func bufferingKeepsPlaying() async throws {
+        let owner = PlayerManager(downloadedMediaURL: { _ in nil })
+        defer { owner.close() }
+        let script = PlayerScriptBridge(owner: owner)
+        let video = video()
+        owner.play(video)
+        let playbackID = try #require(owner.playbackID)
+        func report(state: Int) {
+            script.handleMessage(["type": "state", "state": state, "videoID": video.id, "playbackID": playbackID])
+        }
+        report(state: 1)
+        try await waitUntil { owner.isPlaying && !owner.isBuffering }
+        report(state: 3)
+        try await waitUntil { owner.isBuffering }
+        #expect(owner.isPlaying)
+
+        // Paused, a skip loads too, and leaves the video paused.
+        report(state: 2)
+        try await waitUntil { !owner.isPlaying && !owner.isBuffering }
+        report(state: 3)
+        try await waitUntil { owner.isBuffering }
+        #expect(!owner.isPlaying)
+    }
+
     @Test("A page WebKit lost is loaded again where the video was, but not over and over")
     func lostPage() async throws {
         let owner = PlayerManager(downloadedMediaURL: { _ in nil })

@@ -186,8 +186,9 @@ particular to this app:
   Deterministic record IDs; a removal keeps a tombstone so a device coming back online doesn't
   resurrect it.
 - Synced: favorites, the app's Watch Later, history, playback positions, mini player style and
-  size. The latest playback checkpoint wins, backward seeks included. Everything else stays on the
-  device: downloads, credentials, sessions, recent searches, quota, notifications.
+  size, the Google OAuth client ID. The latest playback checkpoint wins, backward seeks included.
+  A device signed in to Google keeps its own client ID. Everything else stays on the device:
+  downloads, the API key, sessions, recent searches, quota, notifications.
 - The Watch never talks to CloudKit; it gets the library from its iPhone through Watch Connectivity.
 - Development saves create the schema; deploy it to production before TestFlight or the App Store.
 

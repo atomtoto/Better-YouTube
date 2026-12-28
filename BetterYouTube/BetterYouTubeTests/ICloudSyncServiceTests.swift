@@ -36,9 +36,10 @@ struct ICloudSyncServiceTests {
             playbackPositions = PlaybackPositionStore(fileURL: folder.appendingPathComponent("playback-positions.json"))
         }
 
-        func service() -> ICloudSyncService {
+        func service(isSignedInToGoogle: Bool = false) -> ICloudSyncService {
             ICloudSyncService(library: library, playbackPositions: playbackPositions, defaults: defaults, fileURL: cacheURL,
-                              cloudKitAvailable: { false }, demoSuspended: false)
+                              cloudKitAvailable: { false }, demoSuspended: false,
+                              isSignedInToGoogle: { isSignedInToGoogle }, clientIDAdopted: { _ in })
         }
 
         func cache() throws -> CacheSnapshot {
@@ -284,6 +285,41 @@ struct ICloudSyncServiceTests {
         #expect(try Data(contentsOf: backup) == corruptData)
     }
 
+    @Test("The Google client ID reaches a device that has none, and never replaces the one a sign-in was made with")
+    func clientIDReachesOtherDevices() async throws {
+        let clientID = "123-abc.apps.googleusercontent.com"
+        let key = "preference.\(GoogleAuthService.clientIdKey)"
+        let first = try Fixture()
+        let second = try Fixture()
+        let signedIn = try Fixture()
+        defer { first.cleanup(); second.cleanup(); signedIn.cleanup() }
+        first.defaults.set(clientID, forKey: GoogleAuthService.clientIdKey)
+        let firstService = first.service()
+        let sent = try #require(first.cache().entries[key])
+        #expect(sent.value == clientID)
+
+        let secondService = second.service()
+        secondService.mergeServerRecords([try ICloudSyncService.record(for: sent)])
+        #expect(second.defaults.string(forKey: GoogleAuthService.clientIdKey) == clientID)
+
+        let own = "456-def.apps.googleusercontent.com"
+        signedIn.defaults.set(own, forKey: GoogleAuthService.clientIdKey)
+        let signedInService = signedIn.service(isSignedInToGoogle: true)
+        let newer = CloudSyncEntry(key: key, modifiedAt: Date(), changeID: "newer", value: clientID)
+        signedInService.mergeServerRecords([try ICloudSyncService.record(for: newer)])
+        #expect(signedIn.defaults.string(forKey: GoogleAuthService.clientIdKey) == own)
+        // Nor does the next launch send its own back over it.
+        _ = signedIn.service(isSignedInToGoogle: true)
+        #expect(try signedIn.cache().entries[key]?.value == clientID)
+
+        // Emptied on one device, it stays on the others.
+        first.defaults.removeObject(forKey: GoogleAuthService.clientIdKey)
+        NotificationCenter.default.post(name: UserDefaults.didChangeNotification, object: first.defaults)
+        await drainPreferenceNotifications()
+        #expect(firstService.isEnabled)
+        #expect(try first.cache().entries[key]?.value == clientID)
+    }
+
     @Test("Cloud records and their securely archived system fields round-trip all supported values")
     func recordRoundTrip() throws {
         var entries = CloudLibraryList.allCases.flatMap { list in
@@ -372,6 +408,7 @@ struct ICloudSyncServiceTests {
             entry("preference.youtube_api_key", value: "secret"),
             entry("preference.\(MiniPlayerStyle.storageKey)", value: "unknown-style"),
             entry("preference.\(FloatingMiniPlayerSize.storageKey)", value: "unknown-size"),
+            entry("preference.\(GoogleAuthService.clientIdKey)", value: "https://console.cloud.google.com/auth/clients"),
             entry("preference.\(MiniPlayerStyle.storageKey)", video: video("item"),
                   value: MiniPlayerStyle.floatingVideo.rawValue)
         ]

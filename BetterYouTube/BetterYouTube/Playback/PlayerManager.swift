@@ -2004,7 +2004,11 @@ final class PlayerManager: ObservableObject {
         case "state":
             // YT.PlayerState: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
             guard let state = event.state else { return }
-            setPlaying(state == 1)
+            // Waiting for more of the video isn't a pause: what was playing still is, and what
+            // was paused stays so. Taken for one, every stall or skip dimmed the picture, brought
+            // the controls back and told the lock screen the video had stopped — and left a
+            // button that could only say Play.
+            if state != 3 { setPlaying(state == 1) }
             setBuffering(state == 3)
             // Replaying the same video reloads nothing, so there is no `ready` to wait for; the
             // moment it starts is the other chance to hand it over.
@@ -2059,7 +2063,10 @@ final class PlayerManager: ObservableObject {
     }
 
     private func setBuffering(_ buffering: Bool) {
-        if isBuffering != buffering { isBuffering = buffering }
+        guard isBuffering != buffering else { return }
+        isBuffering = buffering
+        // The lock screen went on counting while the video waited: it is told where it really is.
+        if !buffering, isPlaying { refreshNowPlaying() }
     }
 
     private func updatePlaybackProgress(elapsed: Double, duration: Double) {

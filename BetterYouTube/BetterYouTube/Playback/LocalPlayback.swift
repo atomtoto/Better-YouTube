@@ -34,7 +34,8 @@ final class LocalPlayback {
     #endif
     /// Position and duration, in seconds.
     var onProgress: ((Double, Double) -> Void)?
-    /// Playing, as opposed to paused or stalled.
+    /// Playing, as opposed to paused. A stream waiting for its next piece still counts:
+    /// `onBufferingChanged` is what says it is waiting.
     var onPlayingChanged: ((Bool) -> Void)?
     /// Waiting on the disk or a decode, which the bar shows as a spinner.
     var onBufferingChanged: ((Bool) -> Void)?
@@ -91,7 +92,7 @@ final class LocalPlayback {
         statusObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.onPlayingChanged?(player.timeControlStatus == .playing)
+                self.onPlayingChanged?(player.timeControlStatus != .paused)
                 self.onBufferingChanged?(player.timeControlStatus == .waitingToPlayAtSpecifiedRate)
             }
         }

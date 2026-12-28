@@ -186,7 +186,9 @@ final class GoogleAuthService: ObservableObject {
         didSet { UserDefaults.standard.set(clientId, forKey: Self.clientIdKey) }
     }
 
-    private static let clientIdKey = "google_oauth_client_id"
+    /// Synced through iCloud, so that it is only pasted once — see `ICloudSyncService`. It names
+    /// the Cloud project and opens nothing by itself: the tokens, which do, stay in the keychain.
+    static let clientIdKey = "google_oauth_client_id"
     private static let grantedScopeKey = "google_oauth_granted_scope"
     /// Read/write: the app creates and edits its own Watch Later playlist. `youtube.readonly`
     /// would only let it read, and a token granted for that scope can never be upgraded in
@@ -269,7 +271,13 @@ final class GoogleAuthService: ObservableObject {
     }
 
     /// Diagnose pasted URLs before trying to turn the client ID into a callback URL scheme.
-    var clientIdInputError: AuthError? {
+    var clientIdInputError: AuthError? { Self.inputError(in: clientId) }
+
+    static func isClientID(_ value: String) -> Bool {
+        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && inputError(in: value) == nil
+    }
+
+    private static func inputError(in clientId: String) -> AuthError? {
         let suffix = ".apps.googleusercontent.com"
         let trimmed = clientId.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -475,7 +483,9 @@ final class GoogleAuthService: ObservableObject {
                 if let callbackURL {
                     completion.resume(.success(callbackURL))
                 } else if let error {
-                    completion.resume(.failure(error))
+                    // Closing Google's page is a change of mind rather than a failure.
+                    let wasClosed = (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin
+                    completion.resume(.failure(wasClosed ? AuthError.cancelled : error))
                 } else {
                     completion.resume(.failure(AuthError.cancelled))
                 }

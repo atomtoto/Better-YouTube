@@ -96,6 +96,7 @@ struct RootTabView: View {
             Text(router.linkError ?? "")
         }
         .audioExtractionAlert()
+        .downloadFailureAlert()
         // Its tab gone, the section open goes back to Library, where it was.
         .onChange(of: pins.list?.id) { _, id in
             if id == nil && router.selectedTab == .pinned {

@@ -242,7 +242,7 @@ struct BackgroundPlaybackTests {
         if isPaused { player.pause() }
 
         // What the native player reports while it waits for the first piece of a stream.
-        player.local.onPlayingChanged?(false)
+        player.local.onPlayingChanged?(!isPaused)
         player.local.onBufferingChanged?(true)
         NotificationCenter.default.post(name: UIApplication.willEnterForegroundNotification, object: nil)
         #expect(player.source == .embed)

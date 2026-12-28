@@ -158,6 +158,45 @@ private struct SortMenu<Order: Identifiable & Hashable & CaseIterable>: View {
     }
 }
 
+/// A list with nothing in it: still loading, not read, or truly empty — three things that used to
+/// look like the last one. It scrolls all the same, so that it pulls to refresh like the list that
+/// would be there.
+private struct EmptyListPage<Placeholder: View>: View {
+    let isLoading: Bool
+    /// What says the list couldn't be read, and why it couldn't.
+    let failureTitle: LocalizedStringKey
+    let message: String?
+    let onRefresh: (@Sendable () async -> Void)?
+    /// What to say of a list with nothing in it.
+    @ViewBuilder let placeholder: Placeholder
+
+    var body: some View {
+        ScrollView {
+            Group {
+                if isLoading {
+                    ProgressView()
+                } else if let message {
+                    ContentUnavailableView {
+                        Label(failureTitle, systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(message)
+                    } actions: {
+                        if let onRefresh {
+                            Button("Try Again") {
+                                Task { await onRefresh() }
+                            }
+                        }
+                    }
+                } else {
+                    placeholder
+                }
+            }
+            .containerRelativeFrame([.horizontal, .vertical])
+        }
+        .optionalRefreshable(action: onRefresh)
+    }
+}
+
 /// Reusable list of videos, used for "See All" destinations and every library category.
 struct VideoListView: View {
     private var player: PlayerManager { .shared }
@@ -186,23 +225,14 @@ struct VideoListView: View {
 
     var body: some View {
         Group {
-            if videos.isEmpty, isLoading {
-                ProgressView()
-            } else if videos.isEmpty {
-                ContentUnavailableView {
-                    Label("Nothing Here Yet", systemImage: "tray")
-                } description: {
-                    if let message {
-                        Text(message)
-                    } else {
-                        Text("Videos you add will show up in this list.")
-                    }
-                } actions: {
-                    if message != nil, let onRefresh {
-                        Button("Try Again") {
-                            Task { await onRefresh() }
-                        }
-                    }
+            if videos.isEmpty {
+                EmptyListPage(isLoading: isLoading, failureTitle: "Couldn't Load Videos",
+                              message: message, onRefresh: onRefresh) {
+                    ContentUnavailableView(
+                        "Nothing Here Yet",
+                        systemImage: "tray",
+                        description: Text("Videos you add will show up in this list.")
+                    )
                 }
             } else {
                 List {
@@ -263,6 +293,8 @@ struct SubscriptionsView: View {
     let channels: [Channel]
     /// Shown as loading rather than empty until the first list arrives.
     var isLoading = false
+    /// Why the list couldn't be read, said in place of an empty one.
+    var message: String? = nil
     var onRefresh: (@Sendable () async -> Void)? = nil
     @State private var filter = ""
 
@@ -278,14 +310,15 @@ struct SubscriptionsView: View {
 
     var body: some View {
         Group {
-            if channels.isEmpty, isLoading {
-                ProgressView()
-            } else if channels.isEmpty {
-                ContentUnavailableView(
-                    "No Subscriptions",
-                    systemImage: "person.2",
-                    description: Text("Channels you follow on YouTube appear here.")
-                )
+            if channels.isEmpty {
+                EmptyListPage(isLoading: isLoading, failureTitle: "Couldn't Load Subscriptions",
+                              message: message, onRefresh: onRefresh) {
+                    ContentUnavailableView(
+                        "No Subscriptions",
+                        systemImage: "person.2",
+                        description: Text("Channels you follow on YouTube appear here.")
+                    )
+                }
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 20) {
@@ -332,6 +365,8 @@ struct PlaylistsView: View {
     let playlists: [Playlist]
     /// Shown as loading rather than empty until the first list arrives.
     var isLoading = false
+    /// Why the list couldn't be read, said in place of an empty one.
+    var message: String? = nil
     var onRefresh: (@Sendable () async -> Void)? = nil
     @State private var filter = ""
     @AppStorage(PlaylistsSortOrder.storageKey) private var sortOrder = PlaylistsSortOrder.account
@@ -350,14 +385,15 @@ struct PlaylistsView: View {
 
     var body: some View {
         Group {
-            if displayedPlaylists.isEmpty, isLoading {
-                ProgressView()
-            } else if displayedPlaylists.isEmpty {
-                ContentUnavailableView(
-                    "No Playlists",
-                    systemImage: "music.note.list",
-                    description: Text("Playlists you create or save on YouTube appear here.")
-                )
+            if displayedPlaylists.isEmpty {
+                EmptyListPage(isLoading: isLoading, failureTitle: "Couldn't Load Playlists",
+                              message: message, onRefresh: onRefresh) {
+                    ContentUnavailableView(
+                        "No Playlists",
+                        systemImage: "music.note.list",
+                        description: Text("Playlists you create or save on YouTube appear here.")
+                    )
+                }
             } else {
                 List(shown) { playlist in
                     NavigationLink {

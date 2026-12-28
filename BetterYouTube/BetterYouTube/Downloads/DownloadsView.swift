@@ -55,18 +55,6 @@ struct DownloadsView: View {
                 }
             }
         }
-        .alert("Download failed", isPresented: errorBinding) {
-            Button("OK", role: .cancel) { manager.lastError = nil }
-        } message: {
-            Text(manager.lastError ?? "")
-        }
-    }
-
-    private var errorBinding: Binding<Bool> {
-        Binding(
-            get: { manager.lastError != nil },
-            set: { if !$0 { manager.lastError = nil } }
-        )
     }
 
     // MARK: - Sections
@@ -299,10 +287,12 @@ struct DownloadProgressRow: View {
     private var statusLine: String {
         switch record.state {
         case .queued:
-            return String(localized: "Waiting…")
+            return manager.networkHold ?? String(localized: "Waiting…")
         case .resolving:
             return String(localized: "Finding the file…")
         case .downloading:
+            // The transfer is the system's, which holds it until there is a connection for it.
+            if let hold = manager.networkHold { return hold }
             guard record.totalBytes > 0 else { return String(localized: "Downloading…") }
             let percent = fraction.formatted(.percent.precision(.fractionLength(0)))
             let size = ByteCountFormatter.string(fromByteCount: record.totalBytes, countStyle: .file)
@@ -442,6 +432,40 @@ struct AudioExtractionAlert: ViewModifier {
 
 extension View {
     func audioExtractionAlert() -> some View { modifier(AudioExtractionAlert()) }
+}
+
+/// The last download that stopped, said wherever the app is and with the way to try again.
+///
+/// Attached once, at the root of the app, for the same reason as `AudioExtractionAlert`: said only
+/// in the Downloads list, a failure went unseen by anyone who had started it from somewhere else.
+struct DownloadFailureAlert: ViewModifier {
+    @ObservedObject private var manager = DownloadManager.shared
+
+    func body(content: Content) -> some View {
+        content.alert(
+            "Download failed",
+            isPresented: Binding(
+                get: { manager.failure != nil },
+                set: { if !$0 { manager.failure = nil } }
+            ),
+            presenting: manager.failure
+        ) { failure in
+            if let videoID = failure.videoID {
+                Button("Try Again") { manager.retry(videoID) }
+            }
+            Button("OK", role: .cancel) {}
+        } message: { failure in
+            if let title = failure.title {
+                Text(verbatim: "\(title)\n\n\(failure.message)")
+            } else {
+                Text(verbatim: failure.message)
+            }
+        }
+    }
+}
+
+extension View {
+    func downloadFailureAlert() -> some View { modifier(DownloadFailureAlert()) }
 }
 
 /// The small mark on a card's artwork saying this one is on the device.

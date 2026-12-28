@@ -119,6 +119,8 @@ final class NotificationStore: ObservableObject {
         var dismissedVideoIds: [String]?
         /// Absent from files written before a bell turned off was remembered.
         var channelOptOuts: Set<String>?
+        /// Absent from files written before channels took turns.
+        var lastChannelChecked: String?
     }
 
     private var fileURL: URL
@@ -143,6 +145,7 @@ final class NotificationStore: ObservableObject {
         dismissedOrder = []
         hasBootstrapped = false
         knownChannels = []
+        lastChannelChecked = nil
         lastYouTubeImport = nil
         lastYouTubeImportDate = nil
         load()
@@ -161,6 +164,7 @@ final class NotificationStore: ObservableObject {
         dismissedOrder = snapshot.dismissedVideoIds ?? []
         hasBootstrapped = snapshot.hasBootstrapped
         knownChannels = snapshot.knownChannels ?? []
+        lastChannelChecked = snapshot.lastChannelChecked
         // Last: its observer saves, and by now everything it saves is what was read.
         if mode != snapshot.mode { mode = snapshot.mode }
     }
@@ -190,19 +194,34 @@ final class NotificationStore: ObservableObject {
         UserDefaults.standard.set(date, forKey: Self.lastCheckKey)
     }
 
-    /// The channels a check should read, in the order they should be read: the ones you rang
-    /// the bell for first, since the reader stops at a fixed number of channels.
-    func channelsToCheck(subscriptions: [String]) -> [String] {
-        switch mode {
-        case .off:
-            return []
-        case .selected:
-            return channelOptIns.sorted()
-        case .all:
-            let optedIn = channelOptIns.sorted()
-            let optedInSet = Set(optedIn)
-            return optedIn + subscriptions.filter { !optedInSet.contains($0) }
-        }
+    /// Where the last check stopped, for the next one to go on from — see `channelsToCheck`.
+    private var lastChannelChecked: String?
+
+    /// The channels a check should read, in the order they should be read.
+    ///
+    /// One check reads a fixed number of channels, each being paid for. With more than that, the
+    /// ones you rang the bell for are read every time and the others take turns, each check going
+    /// on from where the last one stopped: an upload may be found a check or two later, but no
+    /// channel is left out for good. With so many bells that the others would hardly get a turn,
+    /// they all take turns.
+    func channelsToCheck(subscriptions: [String], limit: Int = YouTubeAPIService.feedChannelLimit) -> [String] {
+        guard mode != .off else { return [] }
+        let optedIn = channelOptIns.sorted()
+        let others = mode == .all ? subscriptions.filter { !channelOptIns.contains($0) } : []
+        guard optedIn.count + others.count > limit else { return optedIn + others }
+        guard optedIn.count <= limit / 2 else { return turn(of: optedIn + others, taking: limit) }
+        return optedIn + turn(of: others, taking: limit - optedIn.count)
+    }
+
+    private func turn(of channels: [String], taking count: Int) -> [String] {
+        let start = lastChannelChecked.flatMap { channels.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        return Array((channels[start...] + channels[..<start]).prefix(count))
+    }
+
+    /// Says how far a check got, once it has been read.
+    func recordChannelsChecked(_ channels: [String]) {
+        lastChannelChecked = channels.last
+        persist()
     }
 
     var unreadCount: Int { items.filter { !$0.isRead }.count }
@@ -324,39 +343,48 @@ final class NotificationStore: ObservableObject {
             }
 
             if enableNotifications, mode == .off { mode = .selected }
-            let imported = absorbYouTubeNotifications(videos)
+            let absorbed = absorbYouTubeNotifications(videos)
+            await NotificationService.shared.announce(absorbed.announced)
             let channels = Set(videos.map(\.channelId).filter { !$0.isEmpty })
-            return YouTubeImport(notifications: imported, channels: channels.count)
+            return YouTubeImport(notifications: absorbed.count, channels: channels.count)
         } catch {
             return YouTubeImport(failure: error.localizedDescription)
         }
     }
 
     /// Adds what YouTube's inbox holds to this one, turns the bell on for the channels behind it,
-    /// and returns how many notifications were new here.
+    /// and returns how many notifications were new here, and which of them are news.
     ///
-    /// YouTube has already shown you these, so they land in the inbox read, and counted as seen —
-    /// announcing them again as banners would be the app shouting yesterday's news. The ones you
-    /// removed stay removed: YouTube still lists them, and the check runs every quarter of an hour.
-    func absorbYouTubeNotifications(_ videos: [Video]) -> Int {
-        let skipped = Set(items.map(\.id)).union(dismissedOrder)
-        let imported = videos
-            .filter { !skipped.contains($0.id) }
-            .map { video -> NotificationItem in
-                var item = NotificationItem(video: video)
-                item.isRead = true
-                return item
-            }
+    /// Most of what YouTube lists is old: it lands in the inbox read, and counted as seen —
+    /// announcing it would be the app shouting yesterday's news. An upload of the last day that
+    /// the app hadn't come across is news, though, and this is often what finds it first. Filed
+    /// away as read, it was never announced at all, by this or by the check that came after it.
+    /// The ones you removed stay removed: YouTube still lists them, and the check runs every
+    /// quarter of an hour.
+    func absorbYouTubeNotifications(_ videos: [Video], now: Date = Date()) -> (count: Int, announced: [Video]) {
+        channelOptIns.formUnion(Set(videos.map(\.channelId).filter { !$0.isEmpty }).subtracting(channelOptOuts))
 
-        items.append(contentsOf: imported)
+        let skipped = Set(items.map(\.id)).union(dismissedOrder)
+        let imported = videos.filter { !skipped.contains($0.id) }
+        let announced = imported.filter { video in
+            guard hasBootstrapped, !seenVideoIds.contains(video.id), isEnabled(for: video.channelId),
+                  let published = video.publishedAt else { return false }
+            return now.timeIntervalSince(published) < Self.freshUploadWindow
+        }
+        let news = Set(announced.map(\.id))
+
+        items.append(contentsOf: imported.map { video in
+            var item = NotificationItem(video: video)
+            item.isRead = !news.contains(video.id)
+            return item
+        })
         items.sort { $0.date > $1.date }
         if items.count > 100 { items.removeLast(items.count - 100) }
-        channelOptIns.formUnion(Set(videos.map(\.channelId).filter { !$0.isEmpty }).subtracting(channelOptOuts))
 
         markSeen(videos.map(\.id))
         hasBootstrapped = true
         persist()
-        return imported.count
+        return (imported.count, announced)
     }
 
     func markRead(_ item: NotificationItem) {
@@ -402,6 +430,7 @@ final class NotificationStore: ObservableObject {
         seenOrder = []
         dismissedOrder = []
         knownChannels = []
+        lastChannelChecked = nil
         hasBootstrapped = false
         mode = .off
         automaticallyImportYouTube = true
@@ -420,7 +449,8 @@ final class NotificationStore: ObservableObject {
             hasBootstrapped: hasBootstrapped,
             knownChannels: knownChannels,
             dismissedVideoIds: dismissedOrder,
-            channelOptOuts: channelOptOuts
+            channelOptOuts: channelOptOuts,
+            lastChannelChecked: lastChannelChecked
         )
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),

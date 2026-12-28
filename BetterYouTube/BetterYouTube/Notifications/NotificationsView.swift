@@ -169,6 +169,27 @@ struct NotificationsView: View {
     }
 }
 
+/// Said when a bell is turned on while the system keeps the app's notifications off. The bell is
+/// still worth having, for the inbox, but it can't ring.
+private struct NotificationsOffAlert: ViewModifier {
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        content.alert("Notifications Are Off", isPresented: $isPresented) {
+            Button("Open Settings") { Platform.openNotificationSettings() }
+            Button("Not Now", role: .cancel) {}
+        } message: {
+            Text("New videos from this channel will only show in the app's notification list. To be alerted to them, allow notifications in \(Platform.settingsAppName).")
+        }
+    }
+}
+
+extension View {
+    func notificationsOffAlert(isPresented: Binding<Bool>) -> some View {
+        modifier(NotificationsOffAlert(isPresented: isPresented))
+    }
+}
+
 private struct NotificationRow: View {
     let item: NotificationItem
     let avatarURL: URL?

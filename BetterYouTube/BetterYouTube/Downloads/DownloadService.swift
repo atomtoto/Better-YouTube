@@ -39,7 +39,8 @@ final class DownloadSettings: ObservableObject {
         didSet { UserDefaults.standard.set(quality.rawValue, forKey: Self.qualityKey) }
     }
 
-    /// Video is the one thing in this app worth a mobile data plan's attention, so this starts on.
+    /// Off unless it is turned on: a download asked for starts at once, whatever the connection.
+    /// On, it waits for Wi-Fi and starts by itself — see `DownloadNetwork`.
     @Published var wifiOnly: Bool {
         didSet { UserDefaults.standard.set(wifiOnly, forKey: Self.wifiOnlyKey) }
     }
@@ -56,6 +57,7 @@ final class DownloadSettings: ObservableObject {
     private static let storageLimitKey = Preferences.Key.downloadStorageLimit.rawValue
 
     private static let defaultQuality = DownloadQuality.medium
+    private static let defaultWifiOnly = false
     private static let defaultStorageLimitGB = 8
 
     private init() {
@@ -66,7 +68,7 @@ final class DownloadSettings: ObservableObject {
         token = Self.loadToken()
         quality = defaults.string(forKey: Self.qualityKey)
             .flatMap(DownloadQuality.init(rawValue:)) ?? Self.defaultQuality
-        wifiOnly = defaults.object(forKey: Self.wifiOnlyKey) as? Bool ?? true
+        wifiOnly = defaults.object(forKey: Self.wifiOnlyKey) as? Bool ?? Self.defaultWifiOnly
         storageLimitGB = defaults.object(forKey: Self.storageLimitKey) as? Int ?? Self.defaultStorageLimitGB
     }
 
@@ -77,7 +79,7 @@ final class DownloadSettings: ObservableObject {
         endpoint = ""
         token = ""
         quality = Self.defaultQuality
-        wifiOnly = true
+        wifiOnly = Self.defaultWifiOnly
         storageLimitGB = Self.defaultStorageLimitGB
     }
 

@@ -265,6 +265,8 @@ struct AccountSection: View {
         Task {
             do {
                 try await auth.signIn()
+            } catch AuthError.cancelled {
+                // Google's page was closed on purpose: there is nothing to report.
             } catch {
                 authError = error.localizedDescription
             }

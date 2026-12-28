@@ -16,7 +16,10 @@ final class ICloudSyncService: ObservableObject {
     static let zoneID = CKRecordZone.ID(zoneName: "BetterYouTubeLibrary")
     static let recordType = "LibraryEntry"
     static let enabledKey = "icloud_sync_enabled"
-    static let preferenceKeys = [MiniPlayerStyle.storageKey, FloatingMiniPlayerSize.storageKey]
+    /// The Google client ID goes with them, so that it is only pasted on the first device. It
+    /// follows rules of its own — see `adoptClientID` — and is no secret; the API key and the
+    /// sign-ins are, and stay on each device.
+    static let preferenceKeys = [MiniPlayerStyle.storageKey, FloatingMiniPlayerSize.storageKey, GoogleAuthService.clientIdKey]
 
     @Published private(set) var isEnabled: Bool
     static let waitingMessage = String(localized: "Waiting for iCloud.")
@@ -42,6 +45,8 @@ final class ICloudSyncService: ObservableObject {
     private let defaults: UserDefaults
     private let fileURL: URL
     private let cloudKitAvailable: () -> Bool
+    private let isSignedInToGoogle: @MainActor () -> Bool
+    private let clientIDAdopted: @MainActor (String) -> Void
     private var engine: CKSyncEngine?
     private var starting = false
     private var generation = 0
@@ -79,12 +84,16 @@ final class ICloudSyncService: ObservableObject {
     /// service of its own must not have the app's own defaults decide whether it works. The
     /// app's own service passes the demo's real state.
     init(library: LibraryStore, playbackPositions: PlaybackPositionStore, defaults: UserDefaults, fileURL: URL,
-         cloudKitAvailable: @escaping () -> Bool, demoSuspended: Bool = DemoMode.isRunning) {
+         cloudKitAvailable: @escaping () -> Bool, demoSuspended: Bool = DemoMode.isRunning,
+         isSignedInToGoogle: @escaping @MainActor () -> Bool = { GoogleAuthService.shared.hasRealSignIn },
+         clientIDAdopted: @escaping @MainActor (String) -> Void = { GoogleAuthService.shared.clientId = $0 }) {
         self.library = library
         self.playbackPositions = playbackPositions
         self.defaults = defaults
         self.fileURL = fileURL
         self.cloudKitAvailable = cloudKitAvailable
+        self.isSignedInToGoogle = isSignedInToGoogle
+        self.clientIDAdopted = clientIDAdopted
         isSuspended = demoSuspended
         isEnabled = defaults.object(forKey: Self.enabledKey) as? Bool ?? true
         if let data = try? Data(contentsOf: fileURL) {
@@ -284,6 +293,9 @@ final class ICloudSyncService: ObservableObject {
                 // AppStorage may have written just before a crash, without delivering its
                 // notification. The durable default must still become a pending local edit.
                 guard previous.value != value else { continue }
+                // Not the client ID, which may differ on purpose: two devices signed in through
+                // two projects would send theirs back and forth at every launch.
+                guard key != GoogleAuthService.clientIdKey || previous.value == nil else { continue }
                 recordLocalChanges([CloudSyncEntry(key: id,
                     modifiedAt: max(Date(), previous.modifiedAt.addingTimeInterval(0.001)),
                     changeID: UUID().uuidString, value: value)])
@@ -307,6 +319,8 @@ final class ICloudSyncService: ObservableObject {
             guard value != preferenceValues[key] else { continue }
             preferenceValues[key] = value
             guard value == nil || Self.validPreference(value!, key: key) else { continue }
+            // Emptied here, the client ID is still what the other devices sign in with.
+            guard key != GoogleAuthService.clientIdKey || value != nil else { continue }
             let id = "preference.\(key)"
             let previousDate = cache.entries[id]?.modifiedAt ?? .distantPast
             recordLocalChanges([CloudSyncEntry(key: id, modifiedAt: max(Date(), previousDate.addingTimeInterval(0.001)),
@@ -323,6 +337,10 @@ final class ICloudSyncService: ObservableObject {
             let key = String(entry.key.dropFirst("preference.".count))
             guard Self.preferenceKeys.contains(key),
                   entry.value.map({ Self.validPreference($0, key: key) }) ?? true else { continue }
+            guard key != GoogleAuthService.clientIdKey else {
+                adoptClientID(entry.value)
+                continue
+            }
             // Update the comparison cache before UserDefaults broadcasts its change.
             preferenceValues[key] = entry.value
             if let value = entry.value { defaults.set(value, forKey: key) }
@@ -330,10 +348,20 @@ final class ICloudSyncService: ObservableObject {
         }
     }
 
+    /// Takes the client ID another device was set up with. One already signed in keeps its own:
+    /// Google only renews a sign-in through the client it was made with.
+    private func adoptClientID(_ clientID: String?) {
+        guard let clientID, !isSignedInToGoogle() else { return }
+        preferenceValues[GoogleAuthService.clientIdKey] = clientID
+        defaults.set(clientID, forKey: GoogleAuthService.clientIdKey)
+        clientIDAdopted(clientID)
+    }
+
     private static func validPreference(_ value: String, key: String) -> Bool {
         switch key {
         case MiniPlayerStyle.storageKey: return MiniPlayerStyle(rawValue: value) != nil
         case FloatingMiniPlayerSize.storageKey: return FloatingMiniPlayerSize(rawValue: value) != nil
+        case GoogleAuthService.clientIdKey: return GoogleAuthService.isClientID(value)
         default: return false
         }
     }

@@ -1,7 +1,45 @@
+import Combine
 import Foundation
+import Network
 #if os(iOS)
 import UIKit
 #endif
+
+/// What the connection means for a download, read off the system's own account of it.
+enum DownloadNetwork: Sendable, Equatable {
+    /// The system hasn't said yet.
+    case unknown
+    case offline
+    /// Cellular, or a phone's hotspot: what *Wi-Fi Only* keeps downloads off.
+    case metered
+    case unmetered
+
+    init(_ path: NWPath) {
+        if path.status == .unsatisfied {
+            self = .offline
+        } else if path.isExpensive || path.usesInterfaceType(.cellular) {
+            self = .metered
+        } else {
+            self = .unmetered
+        }
+    }
+
+    func allowsDownloads(wifiOnly: Bool) -> Bool {
+        switch self {
+        case .unmetered: return true
+        case .metered, .unknown: return !wifiOnly
+        case .offline: return false
+        }
+    }
+}
+
+/// A download that stopped, to be said wherever the app happens to be — see `DownloadFailureAlert`.
+struct DownloadFailure: Equatable, Sendable {
+    /// The video to try again, or nil when nothing could be started at all.
+    var videoID: String?
+    var title: String?
+    var message: String
+}
 
 /// Local and server downloads share the same background transfer queue. Split local streams
 /// are downloaded in sequence, persisted between stages, then muxed by AVFoundation.
@@ -9,12 +47,17 @@ import UIKit
 final class DownloadManager: ObservableObject {
     static let shared = DownloadManager()
     @Published private(set) var progress: [String: Double] = [:]
-    @Published var lastError: String?
+    /// The last download that stopped, until it has been read.
+    @Published var failure: DownloadFailure?
+    @Published private(set) var network: DownloadNetwork = .unknown
 
     #if os(iOS)
     var backgroundCompletionHandler: (() -> Void)?
     private var backgroundWork: [String: UIBackgroundTaskIdentifier] = [:]
+    private var foregroundObserver: NSObjectProtocol?
     #endif
+    private var pathMonitor: NWPathMonitor?
+    private var settingsObserver: AnyCancellable?
 
     private static let maxConcurrent = 2
     private let chunkSize: Int64
@@ -30,10 +73,15 @@ final class DownloadManager: ObservableObject {
     private var retries: [String: Int] = [:]
     private var restoring = true
 
+    /// `chunkSize` is as much as YouTube serves in one go before it slows a transfer down. It is
+    /// worth asking for all of it: with the app away, iOS has to wake it for every piece.
+    ///
+    /// `network` stands in for the connection in a test; left out, the real one is followed.
     init(
         store: DownloadStore? = nil,
         configuration: URLSessionConfiguration = .background(withIdentifier: "com.atomtoto.BetterYouTube.downloads"),
-        chunkSize: Int64 = 4 * 1024 * 1024,
+        chunkSize: Int64 = 10 * 1024 * 1024,
+        network: DownloadNetwork? = nil,
         resolve: @escaping @Sendable (Video, DownloadQuality, DownloadSourceSnapshot) async throws -> ResolvedMedia = {
             try await DownloadResolver.shared.resolve(video: $0, quality: $1, source: $2)
         }
@@ -52,7 +100,78 @@ final class DownloadManager: ObservableObject {
         configuration.allowsCellularAccess = true
         session = URLSession(configuration: configuration, delegate: sessionDelegate, delegateQueue: nil)
         sessionDelegate.manager = self
+        if let network { self.network = network } else { watchNetwork() }
+        settingsObserver = DownloadSettings.shared.$wifiOnly.dropFirst().sink { [weak self] _ in
+            // Announced before it is in place, so it is read a moment later.
+            Task { @MainActor in
+                guard let self else { return }
+                self.wifiOnlyChanged()
+            }
+        }
+        #if os(iOS)
+        // What ran out of time while the app was away goes on now that it is back.
+        foregroundObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.pump() }
+        }
+        #endif
         adoptTasksFromPreviousLaunch()
+    }
+
+    // Isolated, so it runs on the main actor with the observers it removes.
+    isolated deinit {
+        pathMonitor?.cancel()
+        #if os(iOS)
+        if let foregroundObserver { NotificationCenter.default.removeObserver(foregroundObserver) }
+        #endif
+    }
+
+    // MARK: - The connection
+
+    private var networkAllowsDownloads: Bool {
+        network.allowsDownloads(wifiOnly: DownloadSettings.shared.wifiOnly)
+    }
+
+    /// What downloads are waiting for when it is the connection that holds them, or nil.
+    var networkHold: String? {
+        guard !networkAllowsDownloads else { return nil }
+        return network == .offline
+            ? String(localized: "Waiting for a connection…")
+            : String(localized: "Waiting for Wi-Fi…")
+    }
+
+    private func watchNetwork() {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let network = DownloadNetwork(path)
+            Task { @MainActor in
+                guard let self else { return }
+                self.networkChanged(to: network)
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "com.atomtoto.BetterYouTube.download-path"))
+        pathMonitor = monitor
+    }
+
+    func networkChanged(to network: DownloadNetwork) {
+        guard self.network != network else { return }
+        self.network = network
+        pump()
+    }
+
+    /// A transfer keeps the rule it was started under for as long as it lasts, so one under way
+    /// starts again under the new one, from the last piece it finished. A server's file comes in
+    /// one piece: it is left to finish rather than fetched twice.
+    private func wifiOnlyChanged() {
+        let wifiOnly = DownloadSettings.shared.wifiOnly
+        for id in Array(tasks.keys) {
+            guard let record = store.record(for: id), let transfer = record.transfer,
+                  transfer.wifiOnly != wifiOnly,
+                  transfer.usesByteRanges == true || record.receivedBytes == 0 else { continue }
+            requeue(id)
+        }
+        pump()
     }
 
     func isDownloading(_ videoId: String) -> Bool { store.state(for: videoId)?.isActive == true }
@@ -60,7 +179,7 @@ final class DownloadManager: ObservableObject {
     func download(_ video: Video) {
         guard store.record(for: video.id) == nil else { return }
         guard DownloadSettings.shared.isConfigured else {
-            lastError = DownloadError.notConfigured.localizedDescription
+            failure = DownloadFailure(message: DownloadError.notConfigured.localizedDescription)
             return
         }
         store.upsert(DownloadRecord(video: video, quality: DownloadSettings.shared.quality))
@@ -138,6 +257,16 @@ final class DownloadManager: ObservableObject {
         endBackgroundWork(id)
     }
 
+    /// Back in the queue rather than paused: nobody asked for it to stop, and it goes on by itself.
+    private func requeue(_ id: String) {
+        generations[id] = UUID()
+        work.removeValue(forKey: id)?.cancel()
+        tasks.removeValue(forKey: id)?.cancel()
+        progress[id] = nil
+        endBackgroundWork(id)
+        store.update(id) { $0.state = .queued }
+    }
+
     private var busyCount: Int { tasks.count + work.count }
 
     private func pump() {
@@ -167,7 +296,7 @@ final class DownloadManager: ObservableObject {
                 if size > total { truncate(component, to: total) }
                 if offset == total {
                     componentFinished(id, generation: generation)
-                } else {
+                } else if networkAllowsDownloads {
                     // The link the service gave is short-lived, and a download that comes
                     // back to life tomorrow finds a dead one. A fresh link is asked for, and
                     // the bytes already on the disk are kept.
@@ -182,6 +311,9 @@ final class DownloadManager: ObservableObject {
             assemble(id, generation: generation)
             return
         }
+        // What is left needs the connection. Without one it may use, the download stays in the
+        // queue, and the connection coming back starts it — see `networkChanged`.
+        guard networkAllowsDownloads else { return }
         if let data = try? Data(contentsOf: store.paths.resumeDataURL(for: id)), !data.isEmpty {
             try? FileManager.default.removeItem(at: store.paths.resumeDataURL(for: id))
             launch(session.downloadTask(withResumeData: data), for: id)
@@ -228,6 +360,7 @@ final class DownloadManager: ObservableObject {
                     let url = transfer.downloadingAudio ? (media.audioURL ?? media.url) : media.url
                     self.store.update(id) { entry in
                         entry.mediaURL = media.url
+                        entry.transfer?.wifiOnly = source.wifiOnly
                         if let audioURL = media.audioURL { entry.transfer?.audioURL = audioURL }
                     }
                     let remaining = max(0, (transfer.currentByteCount ?? 0) - (transfer.offset ?? 0))
@@ -238,6 +371,12 @@ final class DownloadManager: ObservableObject {
                 self.beginTransfer(id, url: media.url, byteCount: media.byteCount, wifiOnly: source.wifiOnly)
             } catch {
                 guard let self, self.generations[id] == generation else { return }
+                guard self.networkAllowsDownloads else {
+                    // The connection went in the middle of it, which is no reason to give up.
+                    self.requeue(id)
+                    self.pump()
+                    return
+                }
                 self.fail(id, error: error)
             }
         }
@@ -343,6 +482,8 @@ final class DownloadManager: ObservableObject {
             if let transfer = record.transfer, transfer.usesByteRanges == true {
                 defer { try? FileManager.default.removeItem(at: staged) }
                 try appendChunk(id, transfer: transfer, response: task.response, staged: staged, byteCount: byteCount)
+                // A long download meets more than a couple of hiccups: each piece starts afresh.
+                retries[id] = nil
                 componentFinished(id, generation: generation)
             } else if let transfer = record.transfer, let audioURL = transfer.audioURL {
                 let destination = store.paths.componentURL(for: id, audio: transfer.downloadingAudio)
@@ -370,8 +511,9 @@ final class DownloadManager: ObservableObject {
         guard let total = transfer.currentByteCount,
               let http = response as? HTTPURLResponse, http.statusCode == 206,
               let range = MediaByteRange(header: http.value(forHTTPHeaderField: "Content-Range")),
+              // As long as it says, whatever length was asked for: an earlier version of the app
+              // may have started this piece, and asked for less.
               range.start == offset, range.total == total,
-              range.end == offset + min(chunkSize, total - offset) - 1,
               byteCount == range.end - range.start + 1 else {
             throw DownloadError.service(String(localized: "The media server returned an incomplete or unexpected byte range. Retry the download."))
         }
@@ -471,17 +613,28 @@ final class DownloadManager: ObservableObject {
     fileprivate func complete(task: URLSessionTask, error: Error?) {
         // Successful completion follows finish, which may already have started the next stage.
         guard let error, let id = accepts(task) else { return }
+        // Stopped by hand just before the app went away, and only heard of at the next launch.
+        guard store.state(for: id) != .paused else {
+            tasks[id] = nil
+            return
+        }
         if store.record(for: id)?.transfer?.usesByteRanges != true,
            let data = (error as NSError).userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
             saveResumeData(data, videoId: id)
         }
-        let failure = error as NSError
-        let transient = failure.domain == NSURLErrorDomain && [
+        let reason = error as NSError
+        // This manager lets go of a task before cancelling it, so a cancellation heard of here is
+        // the system's: the app was swiped away, or iOS stopped its background transfers.
+        let transient = reason.domain == NSURLErrorDomain && [
             NSURLErrorTimedOut, NSURLErrorNetworkConnectionLost, NSURLErrorNotConnectedToInternet,
-            NSURLErrorCannotConnectToHost, NSURLErrorDNSLookupFailed, NSURLErrorResourceUnavailable
-        ].contains(failure.code)
+            NSURLErrorCannotConnectToHost, NSURLErrorDNSLookupFailed, NSURLErrorResourceUnavailable,
+            NSURLErrorCancelled, NSURLErrorBackgroundSessionWasDisconnected
+        ].contains(reason.code)
         let attempt = retries[id] ?? 0
-        if transient && attempt < 2 {
+        if transient, !networkAllowsDownloads {
+            requeue(id)
+            pump()
+        } else if transient || linkHasExpired(id, error: error), attempt < 2 {
             tasks[id] = nil
             retries[id] = attempt + 1
             let generation = generations[id]
@@ -497,12 +650,27 @@ final class DownloadManager: ObservableObject {
         }
     }
 
+    /// A link that was giving the video and no longer does: they only last a few hours, and a
+    /// download can wait longer than that for its next piece. A new one is asked for, and what is
+    /// already here is kept.
+    private func linkHasExpired(_ id: String, error: Error) -> Bool {
+        guard case .http(let code)? = error as? DownloadError, [403, 404, 410].contains(code),
+              let transfer = store.record(for: id)?.transfer, transfer.usesByteRanges == true else { return false }
+        return transfer.downloadingAudio || (transfer.offset ?? 0) > 0
+    }
+
     private func fail(_ id: String, error: Error) {
         tasks[id] = nil
         work[id] = nil
         progress[id] = nil
         endBackgroundWork(id)
-        store.update(id) { $0.state = .failed(error.localizedDescription) }
+        let message = error.localizedDescription
+        if let video = store.update(id, { $0.state = .failed(message) })?.video {
+            failure = DownloadFailure(videoID: video.id, title: video.title, message: message)
+            if Platform.isInBackground {
+                Task { await NotificationService.shared.postDownloadFailure(of: video, message: message) }
+            }
+        }
         pump()
     }
 
@@ -558,10 +726,22 @@ final class DownloadManager: ObservableObject {
         #if os(iOS)
         endBackgroundWork(id)
         backgroundWork[id] = UIApplication.shared.beginBackgroundTask(withName: "Finish download") { [weak self] in
-            Task { @MainActor in self?.pause(id) }
+            Task { @MainActor in self?.interrupt(id) }
         }
         #endif
     }
+
+    #if os(iOS)
+    /// iOS took back the time it had given. The work waits in the queue for the app to be opened
+    /// again: started over at once, it would only run out again.
+    private func interrupt(_ id: String) {
+        guard work[id] != nil else {
+            endBackgroundWork(id)
+            return
+        }
+        requeue(id)
+    }
+    #endif
 
     private func endBackgroundWork(_ id: String) {
         #if os(iOS)

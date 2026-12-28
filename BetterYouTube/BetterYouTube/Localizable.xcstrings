@@ -2947,6 +2947,22 @@
         }
       }
     },
+    "Couldn't Load Subscriptions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger les abonnements"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar las suscripciones"
+          }
+        }
+      }
+    },
     "Couldn't Load Videos" : {
       "localizations" : {
         "fr" : {
@@ -3668,18 +3684,18 @@
         }
       }
     },
-    "Favorites, the app's Watch Later, watch history, playback positions, and mini player style and size sync between iPhone, iPad and Mac using the same Apple Account. Apple Watch receives the library through its paired iPhone. Downloaded media, sign-ins and credentials stay on each device. YouTube's Watch Later uses your separate youtube.com session. Turning off sync keeps your library on this device and in iCloud." : {
+    "Favorites, the app's Watch Later, watch history, playback positions, mini player style and size, and the Google OAuth client ID sync between iPhone, iPad and Mac using the same Apple Account. Apple Watch receives the library through its paired iPhone. Downloaded media, sign-ins and the API key stay on each device. YouTube's Watch Later uses your separate youtube.com session. Turning off sync keeps your library on this device and in iCloud." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les favoris, la liste « À regarder plus tard » de l’app, l’historique de visionnage, les positions de lecture ainsi que le style et la taille du mini-lecteur se synchronisent entre iPhone, iPad et Mac utilisant le même compte Apple. L’Apple Watch reçoit la bibliothèque via son iPhone jumelé. Les fichiers téléchargés, les connexions et les identifiants restent sur chaque appareil. « À regarder plus tard » de YouTube utilise ta session youtube.com distincte. Désactiver la synchro conserve ta bibliothèque sur cet appareil et dans iCloud."
+            "value" : "Les favoris, la liste « À regarder plus tard » de l’app, l’historique de visionnage, les positions de lecture, le style et la taille du mini-lecteur ainsi que l’identifiant client OAuth de Google se synchronisent entre iPhone, iPad et Mac utilisant le même compte Apple. L’Apple Watch reçoit la bibliothèque via son iPhone jumelé. Les fichiers téléchargés, les connexions et la clé API restent sur chaque appareil. « À regarder plus tard » de YouTube utilise ta session youtube.com distincte. Désactiver la synchro conserve ta bibliothèque sur cet appareil et dans iCloud."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los favoritos, Ver más tarde de la app, el historial de reproducción, las posiciones de reproducción y el estilo y tamaño del mini reproductor se sincronizan entre iPhone, iPad y Mac con la misma cuenta de Apple. El Apple Watch recibe la biblioteca a través de su iPhone enlazado. Los medios descargados, los inicios de sesión y las credenciales permanecen en cada dispositivo. Ver más tarde de YouTube usa tu sesión aparte de youtube.com. Desactivar la sincronización mantiene tu biblioteca en este dispositivo y en iCloud."
+            "value" : "Los favoritos, Ver más tarde de la app, el historial de reproducción, las posiciones de reproducción, el estilo y tamaño del mini reproductor y el ID de cliente OAuth de Google se sincronizan entre iPhone, iPad y Mac con la misma cuenta de Apple. El Apple Watch recibe la biblioteca a través de su iPhone enlazado. Los medios descargados, los inicios de sesión y la clave de API permanecen en cada dispositivo. Ver más tarde de YouTube usa tu sesión aparte de youtube.com. Desactivar la sincronización mantiene tu biblioteca en este dispositivo y en iCloud."
           }
         }
       }
@@ -5655,6 +5671,22 @@
         }
       }
     },
+    "New videos from this channel will only show in the app's notification list. To be alerted to them, allow notifications in %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les nouvelles vidéos de cette chaîne n’apparaîtront que dans la liste de notifications de l’app. Pour recevoir une alerte, autorise les notifications dans %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los vídeos nuevos de este canal solo aparecerán en la lista de notificaciones de la app. Para que te avisemos, permite las notificaciones en %@."
+          }
+        }
+      }
+    },
     "Newest" : {
       "localizations" : {
         "fr" : {
@@ -6008,6 +6040,22 @@
         }
       }
     },
+    "Not Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas maintenant"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no"
+          }
+        }
+      }
+    },
     "Not Signed In" : {
       "localizations" : {
         "fr" : {
@@ -6132,6 +6180,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notificaciones"
+          }
+        }
+      }
+    },
+    "Notifications Are Off" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications désactivées"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificaciones desactivadas"
           }
         }
       }
@@ -11030,6 +11094,22 @@
         }
       }
     },
+    "Waiting for a connection…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente d’une connexion…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando una conexión…"
+          }
+        }
+      }
+    },
     "Waiting for iCloud changes." : {
       "localizations" : {
         "fr" : {
@@ -11058,6 +11138,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esperando a iCloud."
+          }
+        }
+      }
+    },
+    "Waiting for Wi-Fi…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente du Wi-Fi…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando el Wi-Fi…"
           }
         }
       }

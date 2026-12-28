@@ -55,6 +55,27 @@ final class NotificationService: NSObject, ObservableObject {
         return granted
     }
 
+    /// Asks for permission the first time something needs it. False when it had already been
+    /// refused: the system won't ask again, and only its Settings can change that.
+    func requestAuthorizationIfNeeded() async -> Bool {
+        await refreshAuthorizationStatus()
+        guard authorizationStatus == .notDetermined else { return authorizationStatus != .denied }
+        await requestAuthorization()
+        // Whatever the answer, it has just been given: there is nothing to add to it.
+        return true
+    }
+
+    /// Announces new uploads, a few at most so that a quiet week doesn't turn into a wall of
+    /// banners: the rest are in the inbox.
+    func announce(_ videos: [Video]) async {
+        guard !videos.isEmpty else { return }
+        for video in videos.prefix(5) {
+            guard !Task.isCancelled else { return }
+            await post(for: video)
+        }
+        await updateBadge()
+    }
+
     /// Delivers one "new video" notification, with the thumbnail attached when it can be fetched.
     func post(for video: Video) async {
         guard authorizationStatus == .authorized || authorizationStatus == .provisional else { return }
@@ -79,6 +100,25 @@ final class NotificationService: NSObject, ObservableObject {
 
         let request = UNNotificationRequest(
             identifier: "new-video-\(video.id)",
+            content: content,
+            trigger: nil // deliver immediately
+        )
+        try? await UNUserNotificationCenter.current().add(request)
+    }
+
+    /// Says that a download stopped while the app was away. Opening the app is where trying again
+    /// is offered — see `DownloadFailureAlert`.
+    func postDownloadFailure(of video: Video, message: String) async {
+        guard authorizationStatus == .authorized || authorizationStatus == .provisional else { return }
+
+        let content = UNMutableNotificationContent()
+        content.title = String(localized: "Download failed")
+        content.subtitle = video.title
+        content.body = message
+        content.sound = .default
+
+        let request = UNNotificationRequest(
+            identifier: "download-failed-\(video.id)",
             content: content,
             trigger: nil // deliver immediately
         )

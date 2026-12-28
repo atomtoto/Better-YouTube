@@ -110,7 +110,7 @@ struct LocalDownloadQueueTests {
         defer { server.stop() }
         let store = makeStore()
         defer { try? FileManager.default.removeItem(at: store.paths.root) }
-        let manager = DownloadManager(store: store, configuration: .ephemeral) { _, _, _ in
+        let manager = DownloadManager(store: store, configuration: .ephemeral, network: .unmetered) { _, _, _ in
             ResolvedMedia(url: server.url("video.mp4"), byteCount: nil, audioURL: server.url("audio.m4a"))
         }
         let video = testVideo()
@@ -156,7 +156,7 @@ struct LocalDownloadQueueTests {
         // The link of the last attempt is short-lived: the resume asks the service where the
         // media is again, and keeps the bytes already on the disk.
         let resolves = OSAllocatedUnfairLock(initialState: 0)
-        let manager = DownloadManager(store: reopened, configuration: .ephemeral, chunkSize: 1024) { _, _, _ in
+        let manager = DownloadManager(store: reopened, configuration: .ephemeral, chunkSize: 1024, network: .unmetered) { _, _, _ in
             resolves.withLock { count in count += 1 }
             return ResolvedMedia(url: server.url("video.mp4"), byteCount: Int64(videoData.count),
                                  audioURL: server.url("audio.m4a"), audioByteCount: Int64(audioData.count),
@@ -189,7 +189,7 @@ struct LocalDownloadQueueTests {
         try FileManager.default.createDirectory(at: store.paths.folder(for: video.id), withIntermediateDirectories: true)
         try videoData.prefix(1024).write(to: store.paths.componentURL(for: video.id, audio: false))
         let reopened = DownloadStore(root: store.paths.root)
-        let manager = DownloadManager(store: reopened, configuration: .ephemeral, chunkSize: 1024) { _, _, _ in
+        let manager = DownloadManager(store: reopened, configuration: .ephemeral, chunkSize: 1024, network: .unmetered) { _, _, _ in
             ResolvedMedia(url: server.url("video.mp4"), byteCount: Int64(videoData.count),
                           audioURL: server.url("audio.m4a"), audioByteCount: Int64(audioData.count),
                           usesByteRanges: true)
@@ -213,22 +213,88 @@ struct LocalDownloadQueueTests {
         try FileManager.default.copyItem(at: fixture("video.mp4"), to: store.paths.componentURL(for: video.id, audio: false))
         try FileManager.default.copyItem(at: fixture("audio.m4a"), to: store.paths.componentURL(for: video.id, audio: true))
         let reopened = DownloadStore(root: store.paths.root)
-        #expect(reopened.state(for: video.id) == .paused)
-        let manager = DownloadManager(store: reopened, configuration: .ephemeral) { _, _, _ in
+        // Nobody paused it: it goes on by itself, connection or not.
+        #expect(reopened.state(for: video.id) == .queued)
+        let manager = DownloadManager(store: reopened, configuration: .ephemeral, network: .offline) { _, _, _ in
             Issue.record("Assembly must not resolve a new URL")
             throw DownloadError.noMedia
         }
-        manager.resume(video.id)
         try await waitUntil { reopened.isDownloaded(video.id) || isFailed(reopened.state(for: video.id)) }
         #expect(reopened.isDownloaded(video.id))
         manager.removeAll()
+    }
+
+    @Test("With no connection a download waits, and the connection coming back starts it")
+    func waitsForAConnection() async throws {
+        let server = try await FixtureHTTPServer.start()
+        defer { server.stop() }
+        let store = makeStore()
+        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        let resolves = OSAllocatedUnfairLock(initialState: 0)
+        let manager = DownloadManager(store: store, configuration: .ephemeral, network: .offline) { _, _, _ in
+            resolves.withLock { count in count += 1 }
+            return ResolvedMedia(url: server.url("video.mp4"), byteCount: nil, audioURL: server.url("audio.m4a"))
+        }
+        let video = testVideo()
+        store.upsert(DownloadRecord(video: video, state: .paused, quality: .medium))
+        manager.resume(video.id)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(store.state(for: video.id) == .queued)
+        #expect(resolves.withLock { $0 } == 0)
+        #expect(manager.networkHold != nil)
+
+        manager.networkChanged(to: .unmetered)
+        #expect(manager.networkHold == nil)
+        try await waitUntil { store.isDownloaded(video.id) || isFailed(store.state(for: video.id)) }
+        #expect(store.isDownloaded(video.id), "\(String(describing: store.state(for: video.id)))")
+        manager.removeAll()
+    }
+
+    @Test("Losing the connection while the file is being found isn't a failure")
+    func connectionLostWhileResolving() async throws {
+        let store = makeStore()
+        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        let gate = ResolveGate()
+        let manager = DownloadManager(store: store, configuration: .ephemeral, network: .unmetered) { _, _, _ in
+            await gate.wait()
+            throw DownloadError.service("The connection was lost")
+        }
+        let video = testVideo()
+        store.upsert(DownloadRecord(video: video, state: .paused, quality: .medium))
+        manager.resume(video.id)
+        try await waitUntil { await gate.isWaiting }
+        manager.networkChanged(to: .offline)
+        await gate.release()
+        try await waitUntil { store.state(for: video.id) == .queued }
+        #expect(manager.failure == nil)
+        manager.removeAll()
+    }
+
+    @Test("What was paused by hand stays paused after a relaunch; what was interrupted goes on")
+    func relaunchKeepsAPause() {
+        let store = makeStore()
+        defer { try? FileManager.default.removeItem(at: store.paths.root) }
+        let paused = testVideo(), interrupted = testVideo()
+        store.upsert(DownloadRecord(video: paused, state: .paused, quality: .medium))
+        store.upsert(DownloadRecord(video: interrupted, state: .downloading, quality: .medium))
+        let reopened = DownloadStore(root: store.paths.root)
+        #expect(reopened.state(for: paused.id) == .paused)
+        #expect(reopened.state(for: interrupted.id) == .queued)
+    }
+
+    @Test("Wi-Fi Only holds downloads back on cellular alone")
+    func networkRule() {
+        #expect(DownloadNetwork.unmetered.allowsDownloads(wifiOnly: true))
+        #expect(!DownloadNetwork.metered.allowsDownloads(wifiOnly: true))
+        #expect(DownloadNetwork.metered.allowsDownloads(wifiOnly: false))
+        #expect(!DownloadNetwork.offline.allowsDownloads(wifiOnly: false))
     }
 
     @Test func lateResolveCannotUndoPauseOrRemoval() async throws {
         let store = makeStore()
         defer { try? FileManager.default.removeItem(at: store.paths.root) }
         let gate = ResolveGate()
-        let manager = DownloadManager(store: store, configuration: .ephemeral) { _, _, _ in
+        let manager = DownloadManager(store: store, configuration: .ephemeral, network: .unmetered) { _, _, _ in
             await gate.wait()
             throw DownloadError.service("Late result")
         }
@@ -258,7 +324,7 @@ struct LocalDownloadQueueTests {
         defer { try? FileManager.default.removeItem(at: store.paths.root) }
         // The resolver is called from the download machinery, not the test, so the count is locked.
         let attempts = OSAllocatedUnfairLock(initialState: 0)
-        let manager = DownloadManager(store: store, configuration: .ephemeral) { _, _, _ in
+        let manager = DownloadManager(store: store, configuration: .ephemeral, network: .unmetered) { _, _, _ in
             let attempt = attempts.withLock { count in
                 count += 1
                 return count
@@ -271,6 +337,8 @@ struct LocalDownloadQueueTests {
         manager.resume(video.id)
         try await waitUntil { isFailed(store.state(for: video.id)) }
         #expect(store.readyMediaURL(for: video.id) == nil)
+        // Said wherever the app is, and with what to try again.
+        #expect(manager.failure?.videoID == video.id)
         manager.retry(video.id)
         try await waitUntil { store.isDownloaded(video.id) || attempts.withLock { $0 } > 1 && isFailed(store.state(for: video.id)) }
         #expect(store.isDownloaded(video.id))

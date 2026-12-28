@@ -16,6 +16,8 @@ import AppKit
 ///
 /// While YouTube plays an ad or shows its end screen, its own layer is the one with something to
 /// tap — skip, or one of its suggestions — so the controls step aside and let the taps through.
+/// Full screen, the way out stays: without it, an iPad had no way back until the ad was over, and
+/// none at all from the end screen.
 ///
 /// A Mac gets the same controls laid out for a pointer and a keyboard: one bar of glass along the
 /// bottom, shown while the pointer moves over the video; a click to play or pause and a double
@@ -109,6 +111,15 @@ struct PlayerControlsOverlay: View {
                     .transition(.opacity)
             }
 
+            // Waiting for more of the video, with no button on screen to say so.
+            if player.isBuffering, !isShown, !options.showsYouTubeLayer {
+                ProgressView()
+                    .controlSize(.large)
+                    .tint(.white)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+            }
+
             if options.isSpeedingUp {
                 speedBadge
                     .frame(maxHeight: .infinity, alignment: .top)
@@ -133,12 +144,20 @@ struct PlayerControlsOverlay: View {
             }
             #endif
         }
+        .allowsHitTesting(!options.showsYouTubeLayer)
+        // Over the layer that lets the taps through, so that this one button still takes its own.
+        .overlay(alignment: .topLeading) {
+            if isFullScreen, options.showsYouTubeLayer {
+                exitFullScreenButton
+                    .transition(.opacity)
+            }
+        }
         // White on the picture, whatever the app's appearance: glass and secondary text read as
         // they would in dark mode.
         .environment(\.colorScheme, .dark)
-        .allowsHitTesting(!options.showsYouTubeLayer)
         .animation(.easeInOut(duration: 0.2), value: isShown)
         .animation(.easeInOut(duration: 0.2), value: options.showsYouTubeLayer)
+        .animation(.easeInOut(duration: 0.2), value: player.isBuffering)
         .animation(.snappy, value: options.isSpeedingUp)
         #if os(macOS)
         .onContinuousHover { phase in
@@ -284,6 +303,26 @@ struct PlayerControlsOverlay: View {
 
     // MARK: - The controls
 
+    /// The one control left over YouTube's own layer.
+    private var exitFullScreenButton: some View {
+        Button("Exit Full Screen", systemImage: "arrow.down.right.and.arrow.up.left") {
+            player.toggleFullScreen()
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .foregroundStyle(.white)
+        #if os(macOS)
+        .help("Exit Full Screen")
+        .padding(.leading, 32 + horizontalInset)
+        .padding(.top, 24)
+        #else
+        .padding(.leading, fullScreenMargins.leading)
+        .padding(.top, 16)
+        #endif
+    }
+
     #if os(iOS)
     private var touchChrome: some View {
         ZStack {
@@ -376,7 +415,7 @@ struct PlayerControlsOverlay: View {
                     scheduleHide()
                 } label: {
                     Group {
-                        if player.isBuffering && !player.isPlaying {
+                        if player.isBuffering {
                             ProgressView()
                         } else {
                             Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
@@ -516,7 +555,7 @@ struct PlayerControlsOverlay: View {
                     togglePlayPause(feedback: false)
                 } label: {
                     Group {
-                        if player.isBuffering && !player.isPlaying {
+                        if player.isBuffering {
                             ProgressView()
                                 .controlSize(.small)
                         } else {

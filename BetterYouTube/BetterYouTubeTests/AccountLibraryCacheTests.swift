@@ -93,4 +93,19 @@ struct AccountLibraryCacheTests {
         #expect(viewModel.playlists[1].title == "Mine (API)")
         #expect(!viewModel.isLoading)
     }
+
+    @Test("Each list knows why it couldn't be read, and only that one")
+    @MainActor
+    func failuresBelongToTheirList() async {
+        let stub = StubAPI(accessToken: "token")
+        stub.respond(to: "videos") { _ in Fixture.videos(["liked"]) }
+        stub.respond(to: "subscriptions") { _ in Fixture.error(status: 500, message: "Nope") }
+        let viewModel = LibraryViewModel(service: stub.service, cache: nil)
+        await viewModel.load(apiSignedIn: true, webSignedIn: false)
+        #expect(viewModel.failures[.subscriptions] == "Nope")
+        #expect(viewModel.failures[.likedVideos] == nil)
+        #expect(viewModel.likedVideos.map(\.id) == ["liked"])
+        #expect(!viewModel.isLoading)
+        #expect(stub.requests.contains { $0.endpoint == "subscriptions" })
+    }
 }

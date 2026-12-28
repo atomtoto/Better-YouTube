@@ -7,6 +7,7 @@ struct ChannelView: View {
     @EnvironmentObject private var notifications: NotificationService
     @StateObject private var viewModel: ChannelViewModel
     @State private var confirmsUnsubscribe = false
+    @State private var showsNotificationsOff = false
     @State private var section = Section.videos
 
     /// The two halves of a channel page, as on YouTube.
@@ -112,6 +113,7 @@ struct ChannelView: View {
         } message: {
             Text(viewModel.subscriptionError ?? "")
         }
+        .notificationsOffAlert(isPresented: $showsNotificationsOff)
     }
 
     /// The uploads, newest first.
@@ -250,16 +252,13 @@ struct ChannelView: View {
         }
     }
 
-    /// Turning the bell on for the first time also asks for system permission.
+    /// Turning the bell on for the first time also asks for system permission, and says so when
+    /// that has been refused.
     private func toggleNotifications() {
         let wasOptedIn = notificationStore.isOptedIn(channelId)
         notificationStore.toggleOptIn(channelId)
         guard !wasOptedIn else { return }
-        Task {
-            if notifications.authorizationStatus == .notDetermined {
-                await notifications.requestAuthorization()
-            }
-        }
+        Task { showsNotificationsOff = await !notifications.requestAuthorizationIfNeeded() }
     }
 }
 
