@@ -105,6 +105,15 @@ PY
         case "$status" in
             *fail*|*Fail*|*FAIL*|*error*|*Error*|*ERROR*)
                 failure="AltStore could not process package $adp_id: $status${note:+. $note}"
+                case "$note" in
+                    *"Paid Apps Agreement"*)
+                        # Only the account holder can sign Apple's agreement, in App Store
+                        # Connect; asking AltStore again cannot clear this. It is not a code
+                        # failure, so say what to do and let the next hourly run retry once
+                        # the agreement is signed, instead of failing every hour until then.
+                        finish "$failure Sign the latest Paid Apps Agreement in App Store Connect (Business); the next run publishes $version once it is signed." false
+                        ;;
+                esac
                 if ! "$requested"; then
                     # AltStore keeps a failure on record: only a new request clears it, once what
                     # it complained about is fixed. Wait for the answer, so a run that still
